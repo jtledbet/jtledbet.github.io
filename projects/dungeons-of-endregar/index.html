@@ -13,65 +13,138 @@
     <header>
       <a class="home" href="/games/">← Games</a>
       <h1>Dungeons of Endregar</h1>
-      <p class="controls" id="controls">WASD / arrows to move · Space / Enter / left-click to attack or interact</p>
+      <p class="controls" id="game-controls">WASD / arrows to move · Space / Enter / left-click to attack or interact. Escape pauses. Tab leaves the game and pauses it.</p>
     </header>
     <section class="game-frame" aria-label="Game">
-      <canvas id="unity-canvas" width="960" height="600" tabindex="0" role="application" aria-label="Dungeons of Endregar game" aria-describedby="controls"></canvas>
+      <canvas id="unity-canvas" width="960" height="600" tabindex="0" role="application" aria-label="Dungeons of Endregar game" aria-describedby="game-controls play-status">Use the controls below to start the game. Game status is provided below the playfield.</canvas>
       <div id="loading"><span>Loading the dungeon…</span><progress id="progress" max="1" value="0" aria-label="Game loading progress"></progress></div>
+    </section>
+    <section class="game-settings" aria-label="Game controls">
+      <button id="pause" disabled>Start game</button>
+      <button id="mute" aria-pressed="false" disabled>Mute sound</button>
+      <label for="volume">Volume <output id="volume-value" for="volume">100%</output></label>
+      <input id="volume" type="range" min="0" max="100" step="5" value="100" disabled>
+    </section>
+    <p id="play-status" role="status">Loading. The game will wait for you to start.</p>
+    <section aria-label="Game status">
+      <p class="storage-note">Last saved game status</p><dl class="game-stats"><div><dt>Health</dt><dd id="health">—</dd></div><div><dt>Room</dt><dd id="room">—</dd></div><div><dt>Coins</dt><dd id="coins">—</dd></div><div><dt>Keys</dt><dd id="keys">—</dd></div></dl>
+      <p id="game-announcement" class="sr-only" role="status" aria-atomic="true"></p>
     </section>
     <footer>
       <p id="save-status" role="status">Autosaves in this browser.</p>
-      <div class="actions"><button id="sound" type="button">Sound on</button><button id="fullscreen" disabled>Fullscreen</button><button id="new-game" disabled>New Game</button></div>
+      <div class="actions"><button id="fullscreen" disabled>Fullscreen</button><button id="new-game" disabled>New Game</button></div>
     </footer>
     <p class="storage-note">Progress stays in this browser on this device. Clearing site data removes it.</p>
     <p class="credit">Based on the <a href="https://mupchurch.itch.io/dungeons-of-endregar" rel="noopener">original game by mupchurch</a>.</p>
   </main>
   <dialog id="reset-dialog" aria-labelledby="reset-title">
     <h2 id="reset-title">Start a new game?</h2>
-    <p>Your saved progress in this browser will be replaced.</p>
+    <p id="reset-description">Your saved progress in this browser will be replaced.</p>
     <form method="dialog"><button value="cancel" autofocus>Cancel</button><button id="confirm-reset" value="reset">Start over</button></form>
   </dialog>
   <script>
     const canvas = document.querySelector('#unity-canvas');
     const status = document.querySelector('#save-status');
     const dialog = document.querySelector('#reset-dialog');
-    const soundButton = document.querySelector('#sound');
+    dialog.setAttribute('aria-describedby', 'reset-description');
+    const pause = document.querySelector('#pause');
+    const mute = document.querySelector('#mute');
+    const volume = document.querySelector('#volume');
+    const playStatus = document.querySelector('#play-status');
     let game;
-
-    // Route all game audio through one gain node per AudioContext so the page can mute it.
-    const MUTE_KEY = 'ledsec.dungeons-of-endregar.muted';
-    const masterGains = [];
-    let muted = false;
-    try { muted = localStorage.getItem(MUTE_KEY) === '1'; } catch (error) {}
-    const connectNode = AudioNode.prototype.connect;
-    const masterGainFor = context => {
-      let entry = masterGains.find(item => item.context === context);
-      if (!entry) {
-        entry = { context, gain: context.createGain() };
-        entry.gain.gain.value = muted ? 0 : 1;
-        connectNode.call(entry.gain, context.destination);
-        masterGains.push(entry);
+    const nativeControls = false;
+    const soundKey = 'ledsec.dungeons-of-endregar.muted';
+    const gains = new Map();
+    function outputLevel() { return paused || muted ? 0 : Number(volume.value) / 100; }
+    // The original WebGL export has no Unity volume or pause messages.
+    if (!nativeControls && window.AudioNode) {
+      const connect = AudioNode.prototype.connect;
+      AudioNode.prototype.connect = function (destination, ...args) {
+        if (destination === this.context.destination) {
+          let gain = gains.get(this.context);
+          if (!gain) {
+            gain = this.context.createGain();
+            gain.gain.value = outputLevel();
+            connect.call(gain, destination);
+            gains.set(this.context, gain);
+          }
+          destination = gain;
+        }
+        return connect.call(this, destination, ...args);
+      };
+    }
+    let lastSummary;
+    let paused = true, started = false, muted = false, announcementTimer;
+    try {
+      const saved = JSON.parse(localStorage.getItem('ledsec.dungeon.audio') || 'null');
+      if (saved && Number.isFinite(saved.volume) && saved.volume >= 0 && saved.volume <= 100) volume.value = saved.volume;
+      muted = saved ? saved.muted === true : localStorage.getItem(soundKey) === '1';
+    } catch (_) { }
+    function applySound() {
+      mute.setAttribute('aria-pressed', String(muted));
+      document.querySelector('#volume-value').textContent = volume.value + '%';
+      volume.setAttribute('aria-valuetext', volume.value + ' percent');
+      for (const gain of gains.values()) gain.gain.value = outputLevel();
+      if (game && nativeControls) game.SendMessage('GameSession', 'SetVolume', String(muted ? 0 : Number(volume.value) / 100));
+      try { localStorage.setItem('ledsec.dungeon.audio', JSON.stringify({volume: Number(volume.value), muted})); } catch (_) { }
+    }
+    function setPaused(value, focusGame = false) {
+      const changed = paused !== value;
+      paused = value;
+      if (!value) started = true;
+      if (game && nativeControls) game.SendMessage('GameSession', 'SetPaused', value ? '1' : '0');
+      if (game && !nativeControls && changed) {
+        if (value) game.Module.pauseMainLoop();
+        else game.Module.resumeMainLoop();
       }
-      return entry.gain;
-    };
-    AudioNode.prototype.connect = function (destination, ...rest) {
-      if (destination === this.context.destination) destination = masterGainFor(this.context);
-      return connectNode.call(this, destination, ...rest);
-    };
-    const showSoundState = () => { soundButton.textContent = muted ? 'Sound off' : 'Sound on'; };
-    showSoundState();
-    soundButton.addEventListener('click', () => {
-      muted = !muted;
-      masterGains.forEach(entry => { entry.gain.gain.value = muted ? 0 : 1; });
-      try { localStorage.setItem(MUTE_KEY, muted ? '1' : '0'); } catch (error) {}
-      showSoundState();
+      for (const gain of gains.values()) gain.gain.value = outputLevel();
+      pause.textContent = value ? (started ? 'Resume game' : 'Start game') : 'Pause game';
+      playStatus.textContent = value ? 'Paused. Choose Start or Resume, or press Enter or Space in the game to play.' : 'Playing. Escape or Tab pauses the game.';
+      if (focusGame) canvas.focus();
+    }
+    // A pointer click blurs the canvas before the click event fires.
+    pause.addEventListener('mousedown', event => event.preventDefault());
+    pause.addEventListener('click', () => {
+      if (paused) setPaused(false, true);
+      else { setPaused(true); pause.focus(); }
     });
-
-    // Movement and attack keys must not scroll the page while the game has focus.
+    mute.addEventListener('click', () => { muted = !muted; applySound(); });
+    volume.addEventListener('input', applySound);
+    canvas.addEventListener('blur', () => { if (game && !paused) setPaused(true); });
+    canvas.addEventListener('pointerdown', () => { if (game && paused) setPaused(false, true); });
     canvas.addEventListener('keydown', event => {
-      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(event.key)) event.preventDefault();
+      if (event.key === 'Escape' || (paused && (event.key === ' ' || event.key === 'Enter'))) {
+        event.preventDefault(); event.stopImmediatePropagation();
+        if (game && !event.repeat) setPaused(event.key === 'Escape');
+      } else if ([' ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.key)) event.preventDefault();
+    }, true);
+    window.addEventListener('blur', () => { if (game) setPaused(true); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden && game) setPaused(true); });
+    document.addEventListener('dungeon-status', event => {
+      const s = event.detail;
+      const summary = [s.health,s.maxHealth,s.room,s.coins,s.keys].join('/');
+      if (summary === lastSummary) return;
+      lastSummary = summary;
+      document.querySelector('#health').textContent = s.health + ' of ' + s.maxHealth;
+      for (const key of ['room', 'coins', 'keys']) document.getElementById(key).textContent = s[key];
+      clearTimeout(announcementTimer);
+      announcementTimer = setTimeout(() => {
+        document.querySelector('#game-announcement').textContent = `Health ${s.health} of ${s.maxHealth}. Room ${s.room}. ${s.coins} coins. ${s.keys} keys.`;
+      }, 750);
     });
+    function readSavedStatus() {
+      if (nativeControls) return;
+      try {
+        const save = JSON.parse(localStorage.getItem('ledsec.dungeons-of-endregar.save.v1'));
+        if (!save || save.version !== 1 || ![save.room, save.health, save.coins, save.keys].every(Number.isInteger)) return;
+        document.dispatchEvent(new CustomEvent('dungeon-status', {detail: {
+          health: save.health, maxHealth: 3, room: save.room + 1, coins: save.coins, keys: save.keys
+        }}));
+      } catch (_) { }
+    }
+    applySound();
     document.addEventListener('dungeon-save', event => {
+      if (event.detail === 'saved') readSavedStatus();
       const message = event.detail === 'saved'
         ? 'Progress saved in this browser.'
         : 'Saving is unavailable. Progress will be lost when you leave.';
@@ -97,13 +170,21 @@
       document.querySelector('#loading').hidden = true;
       document.querySelector('#fullscreen').disabled = false;
       document.querySelector('#new-game').disabled = false;
-      canvas.focus();
+      for (const control of [pause, mute, volume]) control.disabled = false;
+      applySound();
+      readSavedStatus();
+      if (!nativeControls) paused = false;
+      setPaused(true);
     }).catch(error => { console.error(error); status.textContent = 'The game could not start. Reload to try again.'; });
-    document.querySelector('#fullscreen').addEventListener('click', () => game.SetFullscreen(1));
-    document.querySelector('#new-game').addEventListener('click', () => dialog.showModal());
+    document.querySelector('#fullscreen').addEventListener('click', () => { setPaused(false, true); game.SetFullscreen(1); });
+    document.querySelector('#new-game').addEventListener('click', () => { setPaused(true); dialog.returnValue = ''; dialog.showModal(); });
     dialog.addEventListener('close', () => {
-      if (dialog.returnValue === 'reset') game.SendMessage('GameSession', 'NewGame');
-      canvas.focus();
+      if (dialog.returnValue === 'reset') {
+        game.SendMessage('GameSession', 'NewGame');
+        setPaused(false, true);
+        return;
+      }
+      document.querySelector('#new-game').focus();
     });
     document.body.appendChild(loader);
   </script>
