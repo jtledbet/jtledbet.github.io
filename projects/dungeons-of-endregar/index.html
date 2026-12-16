@@ -27,7 +27,7 @@
     </section>
     <p id="play-status" role="status">Loading. The game will wait for you to start.</p>
     <section aria-label="Game status">
-      <p class="storage-note">Last saved game status</p><dl class="game-stats"><div><dt>Health</dt><dd id="health">—</dd></div><div><dt>Room</dt><dd id="room">—</dd></div><div><dt>Coins</dt><dd id="coins">—</dd></div><div><dt>Keys</dt><dd id="keys">—</dd></div></dl>
+      <dl class="game-stats"><div><dt>Health</dt><dd id="health">—</dd></div><div><dt>Room</dt><dd id="room">—</dd></div><div><dt>Coins</dt><dd id="coins">—</dd></div><div><dt>Keys</dt><dd id="keys">—</dd></div></dl>
       <p id="game-announcement" class="sr-only" role="status" aria-atomic="true"></p>
     </section>
     <footer>
@@ -52,7 +52,7 @@
     const volume = document.querySelector('#volume');
     const playStatus = document.querySelector('#play-status');
     let game;
-    const nativeControls = false;
+    const nativeControls = true;
     const soundKey = 'ledsec.dungeons-of-endregar.muted';
     const gains = new Map();
     function outputLevel() { return paused || muted ? 0 : Number(volume.value) / 100; }
