@@ -27,11 +27,14 @@ header{border-bottom:1px solid var(--border);padding-top:env(safe-area-inset-top
 #app{flex:1;width:100%;max-width:1000px;margin:0 auto;padding:1rem 1rem max(1rem,env(safe-area-inset-bottom));display:grid;gap:.5rem;grid-template:"them" minmax(min-content,1fr) "band" auto "you" minmax(min-content,1fr) / minmax(0,1fr)}
 section{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.75rem;padding:3.25rem 1rem 1rem;background:var(--card);border:1px solid var(--border);border-radius:14px}
 #them{grid-area:them}#you{grid-area:you;padding-bottom:.4rem}
-.tag{position:absolute;top:.8rem;left:1.25rem;right:1.25rem;display:flex;justify-content:space-between;align-items:center;pointer-events:none}
+.tag{position:absolute;top:.8rem;left:1.25rem;right:1.25rem;display:flex;gap:.75rem;align-items:center;pointer-events:none}
 .tag h2{font-size:1rem;color:var(--muted);font-weight:600}
-.who{display:flex;align-items:center;gap:.6rem;white-space:nowrap}
+.who{flex:1;display:flex;align-items:center;gap:.6rem;white-space:nowrap}
 .who h2{color:var(--text)}
-.pill{position:relative;top:1.5px;display:inline-flex;align-items:center;gap:.4rem;font-size:.8rem;font-weight:600;line-height:1;color:var(--muted);transition:color .2s}
+.who h2,bdi{overflow:hidden;text-overflow:ellipsis}   /* a long name is cut, never the words around it */
+.line{display:flex;justify-content:center;white-space:pre}.line span{flex:none}
+.line bdi{padding-block:.2em;margin-block:-.2em}
+.pill{flex:none;position:relative;top:1.5px;display:inline-flex;align-items:center;gap:.4rem;font-size:.8rem;font-weight:600;line-height:1;color:var(--muted);transition:color .2s}
 .pill::before{content:'';width:9px;height:9px;border-radius:50%;border:2px solid currentColor;transition:background .2s}
 .pill.on{color:var(--on)}.pill.on::before,.pill.wait::before{background:currentColor}
 .pill.wait{color:var(--wait)}.pill.wait::before{animation:blink 1s infinite}
@@ -48,6 +51,10 @@ section{transition:border-color .4s,box-shadow .4s}
 #invite{width:min(100%,420px);display:grid;gap:.75rem;text-align:center}
 #invite h1{font-size:1.6rem;letter-spacing:-.04em;line-height:1.15}
 #link{width:100%;font:16px/1.2 ui-monospace,Consolas,monospace;padding:.8rem 1rem;border:1px solid var(--border);border-radius:10px;background:var(--bg);color:var(--text);text-overflow:ellipsis}
+#name{width:100%;font:inherit;line-height:1.2;padding:.8rem 1rem;border:1px solid var(--border);border-radius:10px;background:var(--bg);color:var(--text)}
+#name:focus-visible{outline-offset:0}
+#invite.typing>:not(#name){visibility:hidden}   /* the field stays exactly where it was */
+#name::placeholder{color:var(--muted);opacity:1}
 .row{display:flex;gap:.6rem}
 .cta{flex:1;min-height:48px;border-radius:999px;background:var(--purple-light);color:var(--bg);font-weight:700;padding:0 1rem;transition:background .2s}
 .cta.alt{background:var(--purple-dim);color:var(--purple-light)}
@@ -81,14 +88,15 @@ section{transition:border-color .4s,box-shadow .4s}
 @media(max-width:559px) and (max-height:700px){
   #band{min-height:78px;padding:.3rem 1rem}section{gap:.4rem;padding-top:2.6rem}.tag{top:.5rem}
   #app{padding-top:.5rem;padding-bottom:max(.5rem,env(safe-area-inset-bottom))}
-  #sub{font-size:.85rem}#invite{gap:.5rem}#invite h1{font-size:1.4rem}#link{padding:.6rem 1rem}.cta{min-height:44px}.move{padding:.5rem .5rem .4rem}
+  #app:has(#band[hidden]):has(#link:not([hidden])){grid-template-rows:auto auto minmax(min-content,1fr)}   /* the first screen needs more room above than below */
+  #sub{font-size:.85rem}#invite{gap:.5rem}#invite h1{font-size:1.4rem}#link,#name{padding:.6rem 1rem}.cta{min-height:44px}.move{padding:.5rem .5rem .4rem}
 }
 @media(max-width:640px),(max-height:520px){.nav{height:52px;padding:0 1.25rem}}
 @media(min-width:560px) and (min-aspect-ratio:1/1) and (max-height:520px){
   .nav{height:42px}#app{grid-template-rows:auto minmax(min-content,1fr);align-content:stretch;gap:.5rem;padding:.25rem 1rem .5rem}
   #band{min-height:3.45rem;padding:.25rem}.big{font-size:1.5rem}#sub{margin:0;font-size:.85rem}
   section{padding:2.5rem .75rem .5rem;gap:.3rem}.tag{top:.6rem;left:1rem;right:1rem}.score{font-size:1.5rem}
-  .move{padding:.5rem}#invite{gap:.4rem}#invite h1{font-size:1.2rem}#link{padding:.5rem .8rem}.cta{min-height:44px}
+  .move{padding:.5rem}#invite{gap:.4rem}#invite h1{font-size:1.2rem}#link,#name{padding:.5rem .8rem}.cta{min-height:44px}
 }
 @keyframes shake{0%,100%{transform:translateY(0)}50%{transform:translateY(-14%)}}
 @keyframes blink{50%{opacity:.3}}
@@ -100,18 +108,19 @@ section{transition:border-color .4s,box-shadow .4s}
 <header><nav class="nav"><a class="logo" href="/">Jon Ledbetter</a><a href="/games/">Games</a></nav></header>
 <main id="app">
   <section id="them" aria-label="Opponent">
-    <div class="tag"><div class="who"><h2 id="n1">Opponent</h2><span class="pill" id="p1" role="status" hidden></span></div><div class="score" id="s1" aria-label="Opponent’s score">0</div></div>
+    <div class="tag"><div class="who"><h2 id="n1" dir="auto">Opponent</h2><span class="pill" id="p1" role="status" hidden></span></div><div class="score" id="s1" aria-label="Opponent’s score">0</div></div>
     <div id="invite">
-      <h1 id="ih">Ready to play?</h1>
+      <h1 id="ih" class="line"><span>Ready to play?</span><bdi></bdi><span></span></h1>
+      <input id="name" hidden placeholder="Name" aria-label="Name" dir="auto" autocomplete="nickname" spellcheck="false" enterkeyhint="go">
       <input id="link" hidden readonly aria-label="Game link">
       <div class="row" hidden><button class="cta" id="copy">Copy link</button><button class="cta alt" id="share" hidden>Share</button></div>
       <button class="cta" id="play" hidden>Play</button>
     </div>
     <div id="foe" class="idle" hidden></div>
   </section>
-  <div id="band" hidden role="status" aria-live="polite"><div class="big" id="msg"></div><p id="sub" hidden></p></div>
+  <div id="band" hidden role="status" aria-live="polite"><div class="big" id="msg"></div><p id="sub" class="line" hidden><span></span><bdi></bdi><span></span></p></div>
   <section id="you" aria-label="You">
-    <div class="tag"><div class="who"><h2 id="n0">You</h2><span class="pill me" id="p0" hidden>You</span></div><div class="score" id="s0" aria-label="Your score">0</div></div>
+    <div class="tag"><div class="who"><h2 id="n0" dir="auto">You</h2><span class="pill me" id="p0" hidden>You</span></div><div class="score" id="s0" aria-label="Your score">0</div></div>
     <div id="moves"></div>
     <button class="new" id="fresh">New game link</button>
   </section>
@@ -159,12 +168,24 @@ addEventListener('hashchange', () => { if (location.hash !== '#' + secret) locat
 const MADE = 'rps-made';
 const made = () => { try { const m = sessionStorage.getItem(MADE); sessionStorage.removeItem(MADE); return m === secret; } catch { return false; } };
 
+/* ---------- names ----------
+   16 whole characters, so an emoji or an accented letter counts once and is never cut in half.
+   Invisible and direction-changing characters go, except the ones that hold an emoji together.
+   A name from the other player goes through the same cleaning; anything that isn't text is no name. */
+const NAME = 'rps-name', LONGEST = 16;
+const ICON = '\\p{ExtPict}(?:\\uFE0F|\\p{EMod})?';
+const KEEP = new RegExp(`(\\u{1F3F4}[\\u{E0061}-\\u{E007A}]{2,6}\\u{E007F}|[0-9#*]\\uFE0F?\\u20E3|${ICON}(?:\\u200D${ICON}){0,3})|[\\p{Cc}\\p{Cf}\\p{Cs}\\p{Co}\\p{DI}]`, 'gu');
+const letters = v => window.Intl && Intl.Segmenter ? Array.from(new Intl.Segmenter().segment(v), x => x.segment) : [...v];
+const cut = v => { let c = '', n = 0; for (const l of letters(v.slice(0, 2000))) { if (++n > LONGEST || c.length + l.length > 320) break; c += l; } return c; };
+const clean = v => typeof v !== 'string' ? '' : cut(v.slice(0, 2000).normalize().replace(/\uFEFF/g, '').replace(/[\s\u2800]+/g, ' ')
+  .replace(KEEP, (m, icon) => icon || '').replace(/(\p{M}{3})\p{M}+/gu, '$1').replace(/ +/g, ' ').trim()).trim();
+
 /* ---------- state ----------
    e = match epoch (highest wins, so both sides agree when a match restarts)
    n = round, c = commitment, move/nonce = its secret, shown = reveal sent,
    pv = my previous round, kept so a lagging opponent can still finish it */
-let me = { id: rnd(9), t: Date.now(), e: Date.now(), n: 1, c: null, move: null, nonce: null, shown: false, pv: null };
-let foe = null;            // { id, c, first, met } : c is the first commitment seen this round, locked in;
+let me = { id: rnd(9), t: Date.now(), e: Date.now(), n: 1, c: null, move: null, nonce: null, shown: false, pv: null, name: '' };
+let foe = null;            // { id, c, first, met, name } : c is the first commitment seen this round, locked in;
                            // first = I'm Player 1; met = the "connected" moment has been shown
 let score = [0, 0], last = null, host = !given || made();   // host = this page made the link
 let here = false, full = false, seq = 0, joined = false, holdFor = 0;
@@ -186,10 +207,10 @@ const run = f => q = q.then(f).catch(e => console.error(e));
 /* ---------- relay: one WebSocket, one binary frame per message ---------- */
 let room, key, byePacket;
 const link = {
-  ws: null, ready: false, down: 0, asked: 0, wait: 1000, heard: 0, timer: 0,
+  ws: null, ready: false, down: 0, asked: 0, wait: 1000, heard: 0, timer: 0, left: false,
   open() {
     clearTimeout(this.timer);
-    this.lost(); this.heard = Date.now();
+    this.lost(); this.heard = Date.now(); this.left = false;
     let ws;
     try { ws = new WebSocket(RELAY + '/v1/' + room); } catch { return this.retry(); }
     this.ws = ws; ws.binaryType = 'arraybuffer';
@@ -214,7 +235,9 @@ const link = {
     this.wait = Math.min(this.wait * 2, 15000);
   },
   reset() { const old = this.ws; this.wait = 1000; this.open(); try { old && old.close(); } catch {} },
-  put(data) { if (this.ready && this.ws.readyState === 1) this.ws.send(data); }
+  put(data) { if (this.ready && !this.left && this.ws.readyState === 1) this.ws.send(data); },
+  /* A closing page runs on for a moment. Anything sent after the goodbye would look like a return, so it is the last word. */
+  bye() { if (byePacket) this.put(byePacket); this.left = true; }
 };
 const online = () => link.ready && (Date.now() - link.heard < 7000 || Date.now() < looking);
 
@@ -243,7 +266,8 @@ async function send() {
   sent = Date.now(); seq = Math.max(seq + 1, sent);
   const p = await seal({
     id: me.id, t: me.t, p: claim(), q: seq, vs: foe && foe.id, e: me.e, n: me.n, c: me.c,
-    rv: me.shown ? [me.move, me.nonce] : null, pv: me.pv
+    rv: me.shown ? [me.move, me.nonce] : null, pv: me.pv,
+    name: me.name || undefined   // no name, no field: the same message as before 0.5
   });
   link.put(p);
 }
@@ -262,6 +286,7 @@ async function receive(data) {
   if (!s || s.id === me.id) return;
   if (s.bye && isStr(s.id, 20)) { const p = peers.get(s.id); if (p && !p.left) { p.left = true; p.seen = Math.min(p.seen, Date.now() - GONE + HOLD); setTimeout(() => run(async () => { await seat(); draw(); }), HOLD + 50); } return; }
   if (!valid(s)) return;
+  s.name = clean(s.name);   // optional: 0.4 pages don't send one
   const old = peers.get(s.id);
   if (old && s.q <= old.st.q) return;
   if (!old && peers.size > 30) return;
@@ -297,7 +322,8 @@ async function seat() {
   const was = here;
   here = !!other;
   if (other && (!foe || foe.id !== other.id)) {
-    foe = { id: other.id, c: null, first: isFirst(other), met: false };
+    if (!foe) named();   // what has been typed so far
+    foe = { id: other.id, c: null, first: isFirst(other), met: false, name: other.name };
     await restart(Math.max(Date.now(), me.e + 1));
     await send();
   }
@@ -305,6 +331,7 @@ async function seat() {
     const first = earlier(other);
     if (first !== foe.first) { foe.first = first; await send(); }
   }
+  if (other) foe.name = other.name;
   if (here && !was && document.hidden) { arrived = true; label(); }
 }
 
@@ -345,10 +372,10 @@ async function step() {
   }
 }
 
-const pick = m => run(async () => {
+const pick = m => { $('name').blur(); return run(async () => {
   if (!joined || me.c || beat >= 0 || full) return;
   await lock(m); await step(); await send(); draw();
-});
+}); };
 
 /* ---------- view ---------- */
 let beat = -1, shownScore = [0, 0], playing = 0, met = 0;
@@ -364,16 +391,19 @@ $('moves').innerHTML = MOVES.map((m, i) => `<button class="move" data-i="${i}">$
 const btns = [...document.querySelectorAll('.move')];
 btns.forEach((b, i) => b.onclick = () => pick(i));
 addEventListener('keydown', e => {
-  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || e.target === $('name')) return;
   const i = 'rps'.indexOf(e.key.toLowerCase()); if (i >= 0 && e.key.length === 1) pick(i);
 });
 
 const put = (el, v) => { if (el.textContent !== v) el.textContent = v; };
-/* The other player's name. Everything that names them reads it from here. Set it, then call draw().
-   It goes in as text only, never as HTML, because one day it will come from the other player. */
-let rival = 'Opponent', arrived = false;   // arrived: they joined while this tab was in the background
+/* A line that may have a name in it. Three parts, so a long name is shortened and the words around it are not. */
+const say = (id, a, name = '', b = '') => [a, name, b].forEach((v, i) => put($(id).children[i], v));
+/* The other player's name. Everything that names them reads it from here; label() sets it.
+   It goes in as text only, never as HTML, because it comes from the other player. */
+let rival, arrived = false;   // arrived: they joined while this tab was in the background
 const tell = (id, v) => { if ($(id).getAttribute('aria-label') !== v) $(id).setAttribute('aria-label', v); };
 function label() {
+  rival = foe && foe.name || 'Opponent';
   tell('them', rival); tell('s1', rival + '’s score');
   const t = arrived ? '● ' + rival + ' joined' : 'Rock Paper Scissors';
   if (document.title !== t) document.title = t;
@@ -397,7 +427,8 @@ function draw() {
 
   /* names and connection */
   const first = foe ? foe.first : host;
-  put($('n0'), full ? 'You' : first ? 'Player 1' : 'Player 2'); put($('n1'), full ? rival : first ? 'Player 2' : 'Player 1');
+  put($('n0'), full ? 'You' : me.name || (first ? 'Player 1' : 'Player 2'));
+  put($('n1'), full || foe && foe.name ? rival : first ? 'Player 2' : 'Player 1');
   $('p0').hidden = full; $('p1').hidden = !state;
   $('p0').className = 'pill me' + (joined && !online() ? ' wait' : '');
   $('p1').className = 'pill' + (seen ? ' ' + state : '');
@@ -410,12 +441,19 @@ function draw() {
   const showLast = last && !me.c && seen && (rolling || !theyPicked || Date.now() - last.at < RESULT);
 
   /* their side */
-  $('invite').hidden = seen;
-  $('foe').hidden = !seen;
+  /* The name can still be changed until someone joins. If they join while it is being typed, the field
+     stays until it is done with, so a phone's keyboard doesn't close and no letter is taken as a move. */
+  const typing = joined && document.activeElement === $('name');
+  $('invite').hidden = seen && !typing;
+  $('invite').className = seen && typing ? 'typing' : '';
+  $('foe').hidden = !seen || typing;
   $('play').hidden = joined;
+  $('name').hidden = joined && !typing && !!(foe || full);
+  if (joined && !typing && $('name').value !== (me.name || '')) $('name').value = me.name || '';
   $('band').hidden = !joined;
   const dropped = state === 'none' && foe;
-  put($('ih'), !joined ? 'Ready to play?' : full ? 'Game’s full' : dropped ? rival + ' left' : host ? 'Send this link' : 'You’re in');
+  if (joined && !full && dropped) say('ih', '', rival, ' left');
+  else say('ih', !joined ? 'Ready to play?' : full ? 'Game’s full' : host ? 'Send this link' : 'You’re in');
   $('link').hidden = $('copy').parentNode.hidden = full || !(host || dropped);
   $('copy').className = joined ? 'cta' : 'cta alt';
   const art = rolling || !showLast ? HIDDEN : ART[last.theirs];
@@ -432,7 +470,7 @@ function draw() {
   });
 
   /* middle */
-  let a, b = '';
+  let a, b = '', ready = false;   // ready: the other player has chosen, which goes after b
   if (rolling) a = MOVES[beat];
   else if (!online()) a = Date.now() - link.down > 8000 ? 'Can’t connect' : foe ? 'Reconnecting' : 'Connecting';
   else if (full) a = 'Waiting for a seat';
@@ -443,12 +481,29 @@ function draw() {
     a = { win: 'You win', lose: 'You lose', tie: 'Tie', void: 'Void round' }[last.out];
     b = last.out === 'void' ? '' : last.out === 'tie' ? 'Both played ' + MOVES[last.mine].toLowerCase() + '.' :
       VERB[last.out === 'win' ? last.mine : last.theirs] + '.';
-    if (theyPicked) b = (b + ' ' + rival + ' ready').trim();
-  } else { a = 'Choose a move'; b = theyPicked ? rival + ' ready' : ''; }
-  put($('msg'), a); put($('sub'), b); $('msg').hidden = !a; $('sub').hidden = !b;
+    ready = theyPicked;
+  } else { a = 'Choose a move'; ready = theyPicked; }
+  put($('msg'), a); $('msg').hidden = !a; $('sub').hidden = !b && !ready;
+  if (ready) say('sub', b && b + ' ', rival, ' ready'); else say('sub', b);
 }
 
-/* ---------- link ---------- */
+/* ---------- name and link ---------- */
+try { $('name').value = joined ? me.name || '' : clean(localStorage.getItem(NAME)); } catch {}
+/* Take what is in the field as my name, and remember it on this device. True if it changed. */
+function named() {
+  const n = clean($('name').value);
+  if (n === (me.name || '')) return false;
+  me.name = n;
+  try { n ? localStorage.setItem(NAME, n) : localStorage.removeItem(NAME); } catch {}
+  return true;
+}
+$('name').oninput = e => {
+  if (e.isComposing) return;   // still being composed on an input method; cleaned again on Play
+  const f = $('name'), v = cut(f.value), at = f.selectionStart;
+  if (v !== f.value) { f.value = v; f.setSelectionRange(at, at); }
+};
+$('name').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { connect(); if (joined) $('name').blur(); } };
+$('name').onblur = () => { if (!joined) return; if (named()) run(send); draw(); };
 $('link').value = location.href;
 $('link').onclick = () => $('link').select();
 /* Taking the link counts as Play: whoever opens it should find you here. */
@@ -473,7 +528,7 @@ const wake = () => {
   /* A browser slows a hidden tab's timers to one a minute, so silence here proves nothing.
      Ask first, and replace the connection only if nothing comes back. */
   const asked = Date.now(), ws = link.ws;
-  if (!link.ready || ws.readyState !== 1) link.reset();
+  if (!link.ready || link.left || ws.readyState !== 1) link.reset();
   else if (asked - link.heard > 1000) {
     looking = asked + LOOK; link.ping();
     setTimeout(() => { if (ws === link.ws && link.heard < asked) link.reset(); draw(); }, LOOK);
@@ -483,12 +538,15 @@ const wake = () => {
 document.addEventListener('visibilitychange', () => document.hidden ? save() : wake());
 addEventListener('pageshow', e => { if (e.persisted) wake(); });
 addEventListener('online', wake);
-addEventListener('pagehide', () => { save(); if (byePacket) link.put(byePacket); });
+addEventListener('pagehide', () => { save(); link.bye(); });
 
 /* Nothing contacts the relay before this. */
 function connect() {
   if (link.ws || !room) return;
-  if (!joined) { joined = true; me.t = Date.now(); }
+  if (!joined) {
+    joined = true; me.t = Date.now(); named();
+    if (!me.name) try { localStorage.removeItem(NAME); } catch {}   // cleared before Play: forget the old one
+  }
   link.open();
   setInterval(() => {
     const now = Date.now();
