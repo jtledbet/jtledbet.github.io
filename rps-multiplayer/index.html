@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Rock Paper Scissors</title>
+<meta name="description" content="Two players, one link. Open it and pick.">
+<meta property="og:title" content="Rock Paper Scissors: your move">
+<meta property="og:description" content="Open the link and pick. No sign-up, no install.">
+<meta name="theme-color" content="#0d0d1a">
+<!-- The relay address is here and in RELAY below. Change both together. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; connect-src wss://rps-relay.ledsec.dev">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath fill='%230d0d1a' d='M0 0h100v100H0z'/%3E%3Cpath fill='%23a884f0' d='M18 70 12 48 28 24 54 16 80 28 90 54 78 78 42 84z'/%3E%3C/svg%3E">
+<style>
+/* Tokens and header match ledsec.dev/games/ */
+:root{color-scheme:dark;--bg:#0d0d1a;--card:#1a1a30;--border:rgba(124,92,191,.2);--purple:#8b68d4;--purple-light:#a884f0;--purple-dim:rgba(139,104,212,.12);--on:#4ade80;--wait:#fbbf24;--text:#e2e8f0;--muted:#8892a4}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;min-width:0}
+body{font:16px/1.5 'Inter',system-ui,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;overflow-x:hidden}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:2px solid var(--purple-light);outline-offset:4px}
+[hidden]{display:none!important}
+
+header{border-bottom:1px solid var(--border);padding-top:env(safe-area-inset-top)}
+.nav{max-width:1200px;margin:0 auto;padding:0 2rem;height:64px;display:flex;align-items:center;justify-content:space-between}
+.logo{font-size:1.1rem;font-weight:700;color:var(--text);text-decoration:none;display:flex;align-items:center;gap:1.15rem}
+.logo::before{content:'';width:8px;height:8px;background:var(--purple);border-radius:50%;box-shadow:0 0 8px var(--purple)}
+.nav a+a{color:var(--text);background:var(--purple-dim);text-decoration:none;font-size:.9rem;font-weight:500;padding:.4rem 1rem;border-radius:999px}
+
+#app{flex:1;width:100%;max-width:1000px;margin:0 auto;padding:1rem 1rem max(1rem,env(safe-area-inset-bottom));display:grid;gap:.5rem;grid-template:"them" minmax(min-content,1fr) "band" auto "you" minmax(min-content,1fr) / minmax(0,1fr)}
+section{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.75rem;padding:3.25rem 1rem 1rem;background:var(--card);border:1px solid var(--border);border-radius:14px}
+#them{grid-area:them}#you{grid-area:you;padding-bottom:.4rem}
+.tag{position:absolute;top:.8rem;left:1.25rem;right:1.25rem;display:flex;justify-content:space-between;align-items:center;pointer-events:none}
+.tag h2{font-size:1rem;color:var(--muted);font-weight:600}
+.who{display:flex;align-items:center;gap:.6rem;white-space:nowrap}
+.who h2{color:var(--text)}
+.pill{position:relative;top:1.5px;display:inline-flex;align-items:center;gap:.4rem;font-size:.8rem;font-weight:600;line-height:1;color:var(--muted);transition:color .2s}
+.pill::before{content:'';width:9px;height:9px;border-radius:50%;border:2px solid currentColor;transition:background .2s}
+.pill.on{color:var(--on)}.pill.on::before,.pill.wait::before{background:currentColor}
+.pill.wait{color:var(--wait)}.pill.wait::before{animation:blink 1s infinite}
+section{transition:border-color .4s,box-shadow .4s}
+.pill.me:not(.wait)::before{display:none}
+.met section{border-color:var(--on);box-shadow:0 0 0 1px var(--on)}
+.met #foe{animation:pop .35s}.met #msg{color:var(--on)}
+.score{font-size:1.9rem;font-weight:700;line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+
+#band{grid-area:band;text-align:center;padding:.6rem 1rem;min-height:86px;display:flex;flex-direction:column;justify-content:center}
+.big{font-size:clamp(1.8rem,7vw,2.4rem);font-weight:700;letter-spacing:-.05em;line-height:1.1}
+#sub{margin-top:.3rem;min-height:1.5em;color:var(--muted);font-size:.95rem}
+
+#invite{width:min(100%,420px);display:grid;gap:.75rem;text-align:center}
+#invite h1{font-size:1.6rem;letter-spacing:-.04em;line-height:1.15}
+#invite p{color:var(--muted)}
+#link{width:100%;font:16px/1.2 ui-monospace,Consolas,monospace;padding:.8rem 1rem;border:1px solid var(--border);border-radius:10px;background:var(--bg);color:var(--text);text-overflow:ellipsis}
+.row{display:flex;gap:.6rem}
+.cta{flex:1;min-height:48px;border-radius:999px;background:var(--purple-light);color:var(--bg);font-weight:700;padding:0 1rem;transition:background .2s}
+.cta.alt{background:var(--purple-dim);color:var(--purple-light)}
+@media(hover:hover){.cta:hover{background:#bb9df5}.cta.alt:hover{background:var(--border)}}
+
+#foe{width:min(40vw,20vh,220px);min-width:96px;aspect-ratio:1}
+#foe svg,.move svg{width:100%;height:100%;display:block}
+#foe.idle{opacity:.4}
+#foe.locked{animation:pop .25s}
+#foe.shake{animation:shake .24s infinite}
+#foe.win,.move.win svg{animation:pop .35s}
+#foe.lose{opacity:.5}
+
+#moves{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.6rem;width:min(100%,480px)}
+.move{background:var(--bg);border:1px solid var(--border);border-radius:14px;padding:.8rem .5rem .6rem;font-weight:600;font-size:.95rem;display:grid;gap:.35rem;justify-items:center;transition:border-color .2s,background .2s,opacity .12s}
+.move svg{width:min(84%,12vh);height:auto;aspect-ratio:1}
+@media(hover:hover){.move:not(:disabled):hover{border-color:var(--purple)}}
+.move:active{transform:scale(.97)}
+.move:disabled{cursor:default}
+.move.dim{opacity:.4}
+.move.on{border-color:var(--purple-light);background:var(--purple-dim);box-shadow:0 0 0 1px var(--purple-light)}
+.shake.on svg{animation:shake .24s infinite}
+.new{color:var(--muted);min-height:44px;padding:0 .8rem;font-size:.85rem}
+@media(hover:hover){.new:hover{color:var(--text)}}
+
+@media(min-width:560px) and (min-aspect-ratio:1/1){
+  #app{grid-template:"band band" auto "you them" minmax(min-content,480px) / minmax(0,1fr) minmax(0,1fr);gap:1rem;align-content:center;padding:1rem 2rem 3rem}
+  #band{min-height:120px}.big{font-size:3rem}
+  .tag{top:1.25rem;left:1.75rem;right:1.75rem}.score{font-size:2.6rem}.who h2{font-size:1.1rem}.pill{font-size:.95rem}
+}
+@media(max-width:559px) and (max-height:700px){
+  #band{min-height:72px;padding:.3rem 1rem}section{gap:.4rem;padding-top:2.6rem}.tag{top:.5rem}
+  #app{padding-top:.5rem;padding-bottom:max(.5rem,env(safe-area-inset-bottom))}
+  #sub,#invite p{font-size:.85rem}#invite{gap:.5rem}#invite h1{font-size:1.4rem}#link{padding:.6rem 1rem}.cta{min-height:44px}.move{padding:.5rem .5rem .4rem}
+}
+@media(max-width:640px),(max-height:520px){.nav{height:52px;padding:0 1.25rem}}
+@media(min-width:560px) and (min-aspect-ratio:1/1) and (max-height:520px){
+  .nav{height:42px}#app{grid-template-rows:auto minmax(min-content,1fr);align-content:stretch;gap:.5rem;padding:.25rem 1rem .5rem}
+  #band{min-height:0;padding:.25rem}.big{font-size:1.5rem}#sub{margin:0;font-size:.85rem}
+  section{padding:2.5rem .75rem .5rem;gap:.3rem}.tag{top:.6rem;left:1rem;right:1rem}.score{font-size:1.5rem}
+  .move{padding:.5rem}#invite{gap:.4rem}#invite h1{font-size:1.2rem}#link{padding:.5rem .8rem}.cta{min-height:44px}
+}
+@keyframes shake{0%,100%{transform:translateY(0)}50%{transform:translateY(-14%)}}
+@keyframes blink{50%{opacity:.3}}
+@keyframes pop{0%{transform:scale(.8)}60%{transform:scale(1.08)}100%{transform:scale(1)}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header><nav class="nav"><a class="logo" href="/">Jon Ledbetter</a><a href="/games/">Games</a></nav></header>
+<main id="app">
+  <section id="them" aria-label="Opponent">
+    <div class="tag"><div class="who"><h2 id="n1">Them</h2><span class="pill" id="p1" role="status" hidden></span></div><div class="score" id="s1" aria-label="Their score">0</div></div>
+    <div id="invite">
+      <h1 id="ih">Ready to play?</h1>
+      <p id="ip" hidden></p>
+      <input id="link" hidden readonly aria-label="Game link">
+      <div class="row" hidden><button class="cta" id="copy">Copy link</button><button class="cta alt" id="share" hidden>Share</button></div>
+      <button class="cta" id="play" hidden>Play</button>
+    </div>
+    <div id="foe" class="idle" hidden></div>
+  </section>
+  <div id="band" hidden role="status" aria-live="polite"><div class="big" id="msg"></div><p id="sub"></p></div>
+  <section id="you" aria-label="You">
+    <div class="tag"><div class="who"><h2 id="n0">You</h2><span class="pill me" id="p0" hidden>You</span></div><div class="score" id="s0" aria-label="Your score">0</div></div>
+    <div id="moves"></div>
+    <button class="new" id="fresh">New game link</button>
+  </section>
+</main>
+<script>
+{
+'use strict';
+/* ---------- config ----------
+   Our own relay (see relay/). It passes sealed messages between the people in a room.
+   The same address is in connect-src above. */
+const RELAY = 'wss://rps-relay.ledsec.dev';
+const BEAT = 2000, GONE = 9000;
+const LOST = 20000;   // someone who vanished without a goodbye gets this long before "They left"
+const QUIET = 5000;  // no word from the other player for this long shows as reconnecting
+const RESULT = 2500; // a result stays at least this long, then makes way once the other player has picked again
+const LOOK = 1200;    // coming back to a tab: how long the connection has to prove itself before it is replaced
+const MET = 1800;    // how long the "connected" moment stays up
+const HOLD = 3000;   // a reload says goodbye too, so keep the seat this long before giving it away
+
+const MOVES = ['Rock', 'Paper', 'Scissors'];
+const VERB = ['Rock breaks scissors', 'Paper covers rock', 'Scissors cut paper'];
+const ART = [
+  '<svg viewBox="0 0 100 100" aria-hidden="true"><path fill="#6d7488" d="M18 72 9 48 27 22 54 13 82 27 92 55 79 80 42 87z"/><path fill="#b3bacb" d="M27 22 54 13 50 40 24 50 9 48z"/><path fill="#8f97aa" d="M54 13 82 27 92 55 66 58 50 40z"/><path fill="#4d5367" d="M18 72 24 50 50 40 66 58 42 87z"/></svg>',
+  '<svg viewBox="0 0 100 100" aria-hidden="true"><path fill="#e2e8f0" d="M26 9h34l19 19v59a4 4 0 0 1-4 4H26a4 4 0 0 1-4-4V13a4 4 0 0 1 4-4z"/><path fill="#a9b2c4" d="M60 9v15a4 4 0 0 0 4 4h15z"/><path stroke="#8892a4" stroke-width="4" stroke-linecap="round" d="M33 42h34M33 54h34M33 66h34M33 78h18"/></svg>',
+  '<svg viewBox="0 0 100 100" aria-hidden="true"><path fill="#aab3c6" d="M31 5c-6 9-3 18 1 25l22 37 9-5z"/><path fill="#e2e8f0" d="M69 5c6 9 3 18-1 25L46 67l-9-5z"/><g fill="none" stroke="#a884f0" stroke-width="9"><circle cx="29" cy="78" r="12.5"/><circle cx="71" cy="78" r="12.5"/></g><circle cx="50" cy="50" r="3.5" fill="#1a1a30"/></svg>'
+];
+const HIDDEN = '<svg viewBox="0 0 100 100" aria-hidden="true"><rect x="8" y="8" width="84" height="84" rx="16" fill="#0d0d1a" stroke="#8b68d4" stroke-width="2"/><path fill="none" stroke="#a884f0" stroke-width="8" stroke-linecap="round" d="M38 40c0-17 25-16 24 0-1 10-12 10-12 19"/><circle cx="50" cy="73" r="5.5" fill="#a884f0"/></svg>';
+
+const $ = i => document.getElementById(i);
+const SAFE = !!(window.crypto && crypto.subtle);   // browsers only offer this over https and on localhost
+const enc = new TextEncoder(), dec = new TextDecoder();
+const b64 = u => btoa(String.fromCharCode(...u)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
+const rnd = n => b64(crypto.getRandomValues(new Uint8Array(n)));
+/* Letters and digits only: chat apps clip links that end in punctuation. */
+const code = () => { let c = ''; while (c.length < 16) c += rnd(24).replace(/\W|_/g, ''); return c.slice(0, 16); };
+const sha = async s => new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(s)));
+
+/* ---------- room: the secret lives in the URL fragment, never sent to a server ---------- */
+const given = /^#[A-Za-z0-9]{16}$/.test(location.hash);
+const secret = given ? location.hash.slice(1) : code();
+if (!given) history.replaceState(null, '', '#' + secret);
+addEventListener('hashchange', () => { if (location.hash !== '#' + secret) location.reload(); });
+
+/* "New game link" reloads the page at the new link, so leave a note that it was made here. */
+const MADE = 'rps-made';
+const made = () => { try { const m = sessionStorage.getItem(MADE); sessionStorage.removeItem(MADE); return m === secret; } catch { return false; } };
+
+/* ---------- state ----------
+   e = match epoch (highest wins, so both sides agree when a match restarts)
+   n = round, c = commitment, move/nonce = its secret, shown = reveal sent,
+   pv = my previous round, kept so a lagging opponent can still finish it */
+let me = { id: rnd(9), t: Date.now(), e: Date.now(), n: 1, c: null, move: null, nonce: null, shown: false, pv: null };
+let foe = null;            // { id, c, first, met } : c is the first commitment seen this round, locked in;
+                           // first = I'm Player 1; met = the "connected" moment has been shown
+let score = [0, 0], last = null, host = !given || made();   // host = this page made the link
+let here = false, full = false, seq = 0, joined = false, holdFor = 0;
+const peers = new Map();   // id -> { st, seen }
+
+/* A reload keeps your seat. The save is taken out while the page is open,
+   so a duplicated tab is a new player rather than a clone of this one. */
+const SAVE = 'rps:' + secret;
+const load = () => { try { const v = sessionStorage.getItem(SAVE); sessionStorage.removeItem(SAVE); return v && JSON.parse(v); } catch { return null; } };
+const save = () => { try { sessionStorage.setItem(SAVE, JSON.stringify({ me, foe, score, last, host, joined })); } catch {} };
+{ const s = load(); if (s) ({ me, foe, score, last, host, joined = false } = s);
+  if (foe && typeof foe.first !== 'boolean') foe.first = host;   // saved by an older version of the page
+  if (last && last.at !== 0) last = null; }                      // a result already seen is old news after a reload; the score stays
+
+/* One queue for everything that touches state, since hashing is async. */
+let q = Promise.resolve();
+const run = f => q = q.then(f).catch(e => console.error(e));
+
+/* ---------- relay: one WebSocket, one binary frame per message ---------- */
+let room, key, byePacket;
+const link = {
+  ws: null, ready: false, down: 0, asked: 0, wait: 1000, heard: 0, timer: 0,
+  open() {
+    clearTimeout(this.timer);
+    this.lost(); this.heard = Date.now();
+    let ws;
+    try { ws = new WebSocket(RELAY + '/v1/' + room); } catch { return this.retry(); }
+    this.ws = ws; ws.binaryType = 'arraybuffer';
+    ws.onopen = () => { if (ws !== this.ws) return; this.ready = true; this.heard = Date.now();
+      holdFor = Date.now() + HOLD; setTimeout(() => run(async () => { await seat(); draw(); }), HOLD + 50);
+      run(send); run(draw);
+    };
+    ws.onmessage = m => {
+      if (ws !== this.ws) return;
+      this.heard = Date.now(); this.wait = 1000;
+      if (typeof m.data !== 'string') run(() => receive(new Uint8Array(m.data)));
+    };
+    ws.onclose = () => { if (ws === this.ws) { this.lost(); this.retry(); draw(); } };
+  },
+  lost() { if (this.ready || !this.down) this.down = Date.now(); this.ready = false; },
+  /* Silence alone proves nothing: a sleeping tab hears nothing either. A question left unanswered does. */
+  ping() { if (this.heard >= this.asked) this.asked = Date.now(); this.put('ping'); },
+  dead() { return this.heard < this.asked && Date.now() - this.asked > 8000; },
+  retry() {
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => this.open(), this.wait * (.7 + Math.random() * .6));
+    this.wait = Math.min(this.wait * 2, 15000);
+  },
+  reset() { const old = this.ws; this.wait = 1000; this.open(); try { old && old.close(); } catch {} },
+  put(data) { if (this.ready && this.ws.readyState === 1) this.ws.send(data); }
+};
+const online = () => link.ready && (Date.now() - link.heard < 7000 || Date.now() < looking);
+
+/* What to show about the other player: 'on' connected, 'wait' lost for now, 'none' nobody there.
+   While my own connection is down I can't know that they left, so that is 'wait' too. */
+function tie() {
+  if (!joined || full) return '';
+  const now = Date.now(), o = foe && peers.get(foe.id);
+  /* Just back in front, was connected before, and the answer to my hello is still on its way. */
+  if (now < looking && tied === 'on' && foe && foe.met && !(o && o.left) && link.ready) return 'on';
+  if (!online()) return foe && foe.met ? 'wait' : 'none';
+  if (here) return o && !o.left && now - o.seen < QUIET ? 'on' : 'wait';
+  const since = Math.max(o ? o.seen : 0, holdFor - HOLD);   // last heard, or since I came back online
+  return foe && foe.met && !(o && o.left) && now - since < LOST ? 'wait' : 'none';
+}
+
+const seal = async obj => {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, enc.encode(JSON.stringify(obj))));
+  return new Uint8Array([...iv, ...ct]);
+};
+
+/* ---------- protocol: always send whole state, so lost or repeated messages don't matter ---------- */
+let sent = 0;
+async function send() {
+  sent = Date.now(); seq = Math.max(seq + 1, sent);
+  const p = await seal({
+    id: me.id, t: me.t, p: claim(), q: seq, vs: foe && foe.id, e: me.e, n: me.n, c: me.c,
+    rv: me.shown ? [me.move, me.nonce] : null, pv: me.pv
+  });
+  link.put(p);
+}
+
+const isStr = (v, n) => typeof v === 'string' && v.length <= n;
+const isCommit = c => c === null || isStr(c, 60);
+const isReveal = r => r === null || (Array.isArray(r) && [0, 1, 2].includes(r[0]) && isStr(r[1], 40));
+const valid = s => s && isStr(s.id, 20) && Number.isFinite(s.t) && Number.isFinite(s.q) && [0, 1, 2].includes(s.p) && (s.vs === null || isStr(s.vs, 20)) &&
+  Number.isFinite(s.e) && s.e < Date.now() + 864e5 && Number.isInteger(s.n) && isCommit(s.c) && isReveal(s.rv) &&
+  (s.pv === null || (s.pv && Number.isInteger(s.pv.n) && isCommit(s.pv.c) && isReveal(s.pv.rv)));
+
+async function receive(data) {
+  if (data.length < 29 || data.length > 2048) return;
+  let s;
+  try { s = JSON.parse(dec.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: data.slice(0, 12) }, key, data.slice(12)))); } catch { return; }
+  if (!s || s.id === me.id) return;
+  if (s.bye && isStr(s.id, 20)) { const p = peers.get(s.id); if (p && !p.left) { p.left = true; p.seen = Math.min(p.seen, Date.now() - GONE + HOLD); setTimeout(() => run(async () => { await seat(); draw(); }), HOLD + 50); } return; }
+  if (!valid(s)) return;
+  const old = peers.get(s.id);
+  if (old && s.q <= old.st.q) return;
+  if (!old && peers.size > 30) return;
+  peers.set(s.id, { st: s, seen: Date.now() });
+  const isNew = !old || old.left || Date.now() - old.seen >= GONE;
+  await seat();
+  const changed = await step();
+  /* Answering keeps a hidden tab alive even when the browser throttles its timers. */
+  if (changed || isNew || Date.now() - sent > BEAT - 500) await send();
+  draw();
+}
+
+/* Player 1 made the link. Whoever has a number keeps it when someone new sits down;
+   with no number on either side, the earliest arrival is Player 1. 0 = no number yet.
+   Every message carries the sender's number, and seat() compares it with mine. If both of us
+   hold the same one, the same tie-break runs on both pages, so exactly one of us changes. */
+const claim = () => foe ? (foe.first ? 1 : 2) : host ? 1 : 0;
+const earlier = o => me.t !== o.t ? me.t < o.t : me.id < o.id;
+const isFirst = o => { const a = claim(), b = o.p; return a !== b ? a === 1 || b === 2 : earlier(o); };
+
+/* Two seats. A pair already playing each other keeps them; otherwise earliest arrivals sit. */
+async function seat() {
+  const now = Date.now(), alive = new Map([[me.id, { id: me.id, t: me.t, vs: foe && foe.id }]]);
+  for (const [id, p] of peers) if (now - p.seen < GONE) alive.set(id, p.st);
+  const rank = p => { const o = p.vs && alive.get(p.vs); return o && o.vs === p.id ? 0 : 1; };
+  const order = [...alive.values()].sort((a, b) => rank(a) - rank(b) || a.t - b.t || (a.id < b.id ? -1 : 1));
+  const mine = order.findIndex(p => p.id === me.id);
+  full = mine > 1 && !(foe && now < holdFor);
+  if (full) { foe = null; here = false; return; }
+  const other = order[1 - mine];
+  /* Just (re)connected: a waiting visitor may be heard first. Give my opponent time to answer. */
+  if (foe && other && other.id !== foe.id && now < holdFor) { here = false; return; }
+  const was = here;
+  here = !!other;
+  if (other && (!foe || foe.id !== other.id)) {
+    foe = { id: other.id, c: null, first: isFirst(other), met: false };
+    await restart(Math.max(Date.now(), me.e + 1));
+    await send();
+  }
+  else if (other && other.vs === me.id && other.p === claim()) {
+    const first = earlier(other);
+    if (first !== foe.first) { foe.first = first; await send(); }
+  }
+  if (here && !was && document.hidden) document.title = '● They joined! Rock Paper Scissors';
+}
+
+const commit = () => sha([me.id, me.e, me.n, me.move, me.nonce].join('|')).then(b64);
+
+/* New match. A pick that was never revealed carries over. */
+async function restart(e) {
+  const keep = me.c && !me.shown ? me.move : null;
+  Object.assign(me, { e, n: 1, c: null, move: null, nonce: null, shown: false, pv: null });
+  score = [0, 0]; last = null; if (foe) foe.c = null;
+  if (keep !== null) await lock(keep);
+}
+async function lock(m) { me.move = m; me.nonce = rnd(16); me.c = await commit(); }
+
+/* Commit, then reveal: nobody's move is sent until both are locked in. */
+async function step() {
+  if (!foe || !peers.has(foe.id)) return false;
+  let changed = false;
+  for (;;) {
+    const o = peers.get(foe.id).st;
+    if (o.e > me.e) { await restart(o.e); changed = true; }
+    if (o.e !== me.e) return changed;
+    const r = o.n === me.n ? o : o.pv && o.pv.n === me.n ? o.pv : null;
+    if (!r) return changed;
+    if (r.c && !foe.c) foe.c = r.c;
+    if (!me.c || !foe.c) return changed;
+    if (!me.shown) { me.shown = true; changed = true; }
+    if (!r.rv) return changed;
+    const [m, nonce] = r.rv;
+    const honest = b64(await sha([foe.id, me.e, me.n, m, nonce].join('|'))) === foe.c;
+    const out = !honest ? 'void' : ['tie', 'win', 'lose'][(me.move - m + 3) % 3];
+    if (out === 'win') score[0]++; if (out === 'lose') score[1]++;
+    last = { n: me.n, e: me.e, mine: me.move, theirs: m, out, at: 0 };   // at = when it was first on screen
+    me.pv = { n: me.n, c: me.c, rv: [me.move, me.nonce] };
+    Object.assign(me, { n: me.n + 1, c: null, move: null, nonce: null, shown: false });
+    foe.c = null; changed = true;
+    play();
+  }
+}
+
+const pick = m => run(async () => {
+  if (!joined || me.c || beat >= 0 || full) return;
+  await lock(m); await step(); await send(); draw();
+});
+
+/* ---------- view ---------- */
+let beat = -1, shownScore = [0, 0], playing = 0, met = 0;
+function play() {
+  const id = ++playing, still = matchMedia('(prefers-reduced-motion:reduce)').matches || document.hidden;
+  if (still) { beat = -1; return; }
+  beat = 0;
+  const tick = () => { if (id !== playing) return; if (++beat > 2) beat = -1; else setTimeout(tick, 240); draw(); };
+  setTimeout(tick, 240);
+}
+
+$('moves').innerHTML = MOVES.map((m, i) => `<button class="move" data-i="${i}">${ART[i]}<span>${m}</span></button>`).join('');
+const btns = [...document.querySelectorAll('.move')];
+btns.forEach((b, i) => b.onclick = () => pick(i));
+addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+  const i = 'rps'.indexOf(e.key.toLowerCase()); if (i >= 0 && e.key.length === 1) pick(i);
+});
+
+const put = (el, v) => { if (el.textContent !== v) el.textContent = v; };
+let foeArt = '';
+let tied = '', looking = 0;   // what was last shown, and until when a returning tab may keep showing it
+function draw() {
+  if (!SAFE) return;            // the "Needs HTTPS" screen stays
+  if (document.hidden) return;   // nobody is looking, and slowed timers would make a healthy connection look lost
+  const rolling = beat >= 0;
+  if (!rolling) shownScore = [...score];
+  put($('s0'), String(shownScore[0])); put($('s1'), String(shownScore[1]));
+
+  const state = tie(), seen = state === 'on' || state === 'wait';   // seen: show their side of the table
+  tied = state;
+  if (foe && state === 'none') foe.met = false;
+  if (foe && state === 'on' && !foe.met) { foe.met = true; met = Date.now() + MET; setTimeout(draw, MET + 20); }
+  const greet = state === 'on' && !rolling && Date.now() < met && !last;
+  $('app').className = greet ? 'met' : '';
+
+  /* names and connection */
+  const first = foe ? foe.first : host;
+  put($('n0'), full ? 'You' : first ? 'Player 1' : 'Player 2'); put($('n1'), full ? 'Them' : first ? 'Player 2' : 'Player 1');
+  $('p0').hidden = full; $('p1').hidden = !state;
+  $('p0').className = 'pill me' + (joined && !online() ? ' wait' : '');
+  $('p1').className = 'pill' + (seen ? ' ' + state : '');
+  put($('p1'), { on: 'Connected', wait: 'Reconnecting', none: 'Waiting', '': '' }[state]);
+
+  const o = here && foe && peers.get(foe.id), ost = o && o.st.e === me.e ? o.st : null;
+  const theyPicked = !!(foe && foe.c) || !!(ost && ost.n === me.n && ost.c);
+  if (last && !last.at && !rolling && !me.c && seen) { last.at = Date.now(); setTimeout(draw, RESULT + 20); }
+  /* Once they have picked for the next round, the old moves would read as this round's. */
+  const showLast = last && !me.c && seen && (rolling || !theyPicked || Date.now() - last.at < RESULT);
+
+  /* their side */
+  $('invite').hidden = seen;
+  $('foe').hidden = !seen;
+  $('play').hidden = joined;
+  $('band').hidden = $('ip').hidden = !joined;
+  const dropped = state === 'none' && foe;
+  put($('ih'), !joined ? 'Ready to play?' : full ? 'Game’s full' : dropped ? 'They left' : host ? 'Send this link' : 'You’re in');
+  put($('ip'), full ? 'Two people are playing. You’re up if one leaves.' : dropped ? 'The link still works if they want back in.' :
+    host ? 'Whoever opens it plays you.' : 'The other player isn’t here yet. Keep this open.');
+  $('link').hidden = $('copy').parentNode.hidden = full || !(host || dropped);
+  $('copy').className = joined ? 'cta' : 'cta alt';
+  const art = rolling || !showLast ? HIDDEN : ART[last.theirs];
+  if (art !== foeArt) $('foe').innerHTML = foeArt = art;
+  $('foe').className = rolling ? 'shake' : showLast ? (last.out === 'lose' ? 'win' : last.out === 'win' ? 'lose' : '') : theyPicked ? 'locked' : 'idle';
+
+  /* your side */
+  const chosen = me.c ? me.move : rolling || showLast ? last.mine : -1;
+  btns.forEach((b, i) => {
+    b.disabled = !joined || !!me.c || rolling || full;
+    b.className = 'move' + (i === chosen ? ' on' : '') + (i !== chosen && (!joined || me.c || rolling || full) ? ' dim' : '') +
+      (rolling ? ' shake' : '') + (showLast && !rolling && i === chosen && last.out === 'win' ? ' win' : '');
+    b.setAttribute('aria-pressed', String(i === chosen && !!me.c));
+  });
+
+  /* middle */
+  let a, b = '';
+  if (rolling) a = MOVES[beat];
+  else if (!online()) { const slow = Date.now() - link.down > 8000; a = slow ? 'Can’t connect' : foe ? 'Reconnecting' : 'Connecting'; if (slow) b = 'The game servers aren’t answering. Still trying.'; }
+  else if (full) a = 'Waiting for a seat';
+  else if (greet) a = 'You’re connected';
+  else if (!seen) { a = me.c ? 'Locked in' : 'Pick any time'; b = me.c ? 'They won’t see it until they’ve picked too.' : 'You don’t have to wait for them.'; }
+  else if (me.c) { a = 'Locked in'; b = 'Waiting for them.'; }
+  else if (showLast) {
+    a = { win: 'You win', lose: 'You lose', tie: 'Tie', void: 'Void round' }[last.out];
+    b = last.out === 'void' ? 'Their move didn’t match what they locked in.' : last.out === 'tie' ? 'Both picked ' + MOVES[last.mine].toLowerCase() + '.' :
+      VERB[last.out === 'win' ? last.mine : last.theirs] + '.';
+    b += theyPicked ? ' They’ve already picked again.' : ' Pick to go again.';
+  } else { a = 'Pick a move'; b = theyPicked ? 'They’re locked in.' : ''; }
+  put($('msg'), a); put($('sub'), b);
+}
+
+/* ---------- link ---------- */
+$('link').value = location.href;
+$('link').onclick = () => $('link').select();
+/* Taking the link counts as Play: whoever opens it should find you here. */
+$('link').oncopy = () => connect();
+$('copy').onclick = async () => {
+  let ok = true;
+  try { await navigator.clipboard.writeText(location.href); }
+  catch { $('link').select(); ok = document.execCommand('copy'); }
+  connect();
+  put($('copy'), ok ? 'Copied' : 'Copy it by hand'); setTimeout(() => put($('copy'), 'Copy link'), 1600);
+};
+if (navigator.share) {
+  $('share').hidden = false;
+  $('share').onclick = () => { navigator.share({ title: 'Rock Paper Scissors', url: location.href }).catch(() => {}); connect(); };
+}
+$('fresh').onclick = () => { const c = code(); try { sessionStorage.setItem(MADE, c); } catch {} location.hash = c; };
+
+/* ---------- lifecycle ---------- */
+const wake = () => {
+  document.title = 'Rock Paper Scissors'; load();
+  if (!joined || !room) return draw();   // nothing was drawn if the page loaded in the background
+  /* A browser slows a hidden tab's timers to one a minute, so silence here proves nothing.
+     Ask first, and replace the connection only if nothing comes back. */
+  const asked = Date.now(), ws = link.ws;
+  if (!link.ready || ws.readyState !== 1) link.reset();
+  else if (asked - link.heard > 1000) {
+    looking = asked + LOOK; link.ping();
+    setTimeout(() => { if (ws === link.ws && link.heard < asked) link.reset(); draw(); }, LOOK);
+  }
+  run(async () => { await seat(); if (online()) await send(); draw(); });
+};
+document.addEventListener('visibilitychange', () => document.hidden ? save() : wake());
+addEventListener('pageshow', e => { if (e.persisted) wake(); });
+addEventListener('online', wake);
+addEventListener('pagehide', () => { save(); if (byePacket) link.put(byePacket); });
+
+/* Nothing contacts the relay before this. */
+function connect() {
+  if (link.ws || !room) return;
+  if (!joined) { joined = true; me.t = Date.now(); }
+  link.open();
+  setInterval(() => {
+    const now = Date.now();
+    if (!document.hidden && (link.ready ? link.dead() : now - link.heard > 12000) && link.ws.readyState < 2) link.reset();
+    if (now - link.heard > 4000) link.ping();
+    if (now - sent >= BEAT - 100) run(async () => { await seat(); await send(); });
+    draw();
+  }, 1000);
+  draw();
+}
+
+run(async () => {
+  if (!SAFE) { $('invite').hidden = true; $('band').hidden = false; put($('msg'), 'Needs HTTPS'); put($('sub'), 'Open this page over https://'); return; }
+  key = await crypto.subtle.importKey('raw', await sha('rps-key|' + secret), 'AES-GCM', false, ['encrypt', 'decrypt']);
+  room = b64((await sha('rps-topic|' + secret)).slice(0, 16));
+  byePacket = await seal({ id: me.id, bye: 1 });
+  $('play').onclick = connect;
+  if (joined) connect();   // already tapped in this tab, then reloaded
+  draw();
+});
+}
+</script>
+</body>
+</html>
