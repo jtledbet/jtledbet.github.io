@@ -100,7 +100,7 @@ section{transition:border-color .4s,box-shadow .4s}
 <header><nav class="nav"><a class="logo" href="/">Jon Ledbetter</a><a href="/games/">Games</a></nav></header>
 <main id="app">
   <section id="them" aria-label="Opponent">
-    <div class="tag"><div class="who"><h2 id="n1">Them</h2><span class="pill" id="p1" role="status" hidden></span></div><div class="score" id="s1" aria-label="Their score">0</div></div>
+    <div class="tag"><div class="who"><h2 id="n1">Opponent</h2><span class="pill" id="p1" role="status" hidden></span></div><div class="score" id="s1" aria-label="Opponent’s score">0</div></div>
     <div id="invite">
       <h1 id="ih">Ready to play?</h1>
       <input id="link" hidden readonly aria-label="Game link">
@@ -124,7 +124,7 @@ section{transition:border-color .4s,box-shadow .4s}
    The same address is in connect-src above. */
 const RELAY = 'wss://rps-relay.ledsec.dev';
 const BEAT = 2000, GONE = 9000;
-const LOST = 20000;   // someone who vanished without a goodbye gets this long before "They left"
+const LOST = 20000;   // someone who vanished without a goodbye gets this long before they count as gone
 const QUIET = 5000;  // no word from the other player for this long shows as reconnecting
 const RESULT = 2500; // a result stays at least this long, then makes way once the other player has picked again
 const LOOK = 1200;    // coming back to a tab: how long the connection has to prove itself before it is replaced
@@ -305,7 +305,7 @@ async function seat() {
     const first = earlier(other);
     if (first !== foe.first) { foe.first = first; await send(); }
   }
-  if (here && !was && document.hidden) document.title = '● They joined Rock Paper Scissors';
+  if (here && !was && document.hidden) { arrived = true; label(); }
 }
 
 const commit = () => sha([me.id, me.e, me.n, me.move, me.nonce].join('|')).then(b64);
@@ -369,10 +369,20 @@ addEventListener('keydown', e => {
 });
 
 const put = (el, v) => { if (el.textContent !== v) el.textContent = v; };
+/* The other player's name. Everything that names them reads it from here. Set it, then call draw().
+   It goes in as text only, never as HTML, because one day it will come from the other player. */
+let rival = 'Opponent', arrived = false;   // arrived: they joined while this tab was in the background
+const tell = (id, v) => { if ($(id).getAttribute('aria-label') !== v) $(id).setAttribute('aria-label', v); };
+function label() {
+  tell('them', rival); tell('s1', rival + '’s score');
+  const t = arrived ? '● ' + rival + ' joined' : 'Rock Paper Scissors';
+  if (document.title !== t) document.title = t;
+}
 let foeArt = '';
 let tied = '', looking = 0;   // what was last shown, and until when a returning tab may keep showing it
 function draw() {
   if (!SAFE) return;            // the "Needs HTTPS" screen stays
+  label();
   if (document.hidden) return;   // nobody is looking, and slowed timers would make a healthy connection look lost
   const rolling = beat >= 0;
   if (!rolling) shownScore = [...score];
@@ -387,7 +397,7 @@ function draw() {
 
   /* names and connection */
   const first = foe ? foe.first : host;
-  put($('n0'), full ? 'You' : first ? 'Player 1' : 'Player 2'); put($('n1'), full ? 'Them' : first ? 'Player 2' : 'Player 1');
+  put($('n0'), full ? 'You' : first ? 'Player 1' : 'Player 2'); put($('n1'), full ? rival : first ? 'Player 2' : 'Player 1');
   $('p0').hidden = full; $('p1').hidden = !state;
   $('p0').className = 'pill me' + (joined && !online() ? ' wait' : '');
   $('p1').className = 'pill' + (seen ? ' ' + state : '');
@@ -405,7 +415,7 @@ function draw() {
   $('play').hidden = joined;
   $('band').hidden = !joined;
   const dropped = state === 'none' && foe;
-  put($('ih'), !joined ? 'Ready to play?' : full ? 'Game’s full' : dropped ? 'They left' : host ? 'Send this link' : 'You’re in');
+  put($('ih'), !joined ? 'Ready to play?' : full ? 'Game’s full' : dropped ? rival + ' left' : host ? 'Send this link' : 'You’re in');
   $('link').hidden = $('copy').parentNode.hidden = full || !(host || dropped);
   $('copy').className = joined ? 'cta' : 'cta alt';
   const art = rolling || !showLast ? HIDDEN : ART[last.theirs];
@@ -431,10 +441,10 @@ function draw() {
   else if (!seen) a = '';
   else if (showLast) {
     a = { win: 'You win', lose: 'You lose', tie: 'Tie', void: 'Void round' }[last.out];
-    b = last.out === 'void' ? '' : last.out === 'tie' ? 'Both picked ' + MOVES[last.mine].toLowerCase() + '.' :
+    b = last.out === 'void' ? '' : last.out === 'tie' ? 'Both played ' + MOVES[last.mine].toLowerCase() + '.' :
       VERB[last.out === 'win' ? last.mine : last.theirs] + '.';
-    if (theyPicked) b = (b + ' They’ve picked.').trim();
-  } else { a = 'Pick a move'; b = theyPicked ? 'They’re locked in.' : ''; }
+    if (theyPicked) b = (b + ' ' + rival + ' ready').trim();
+  } else { a = 'Choose a move'; b = theyPicked ? rival + ' ready' : ''; }
   put($('msg'), a); put($('sub'), b); $('msg').hidden = !a; $('sub').hidden = !b;
 }
 
@@ -458,7 +468,7 @@ $('fresh').onclick = () => { const c = code(); try { sessionStorage.setItem(MADE
 
 /* ---------- lifecycle ---------- */
 const wake = () => {
-  document.title = 'Rock Paper Scissors'; load();
+  arrived = false; label(); load();
   if (!joined || !room) return draw();   // nothing was drawn if the page loaded in the background
   /* A browser slows a hidden tab's timers to one a minute, so silence here proves nothing.
      Ask first, and replace the connection only if nothing comes back. */
