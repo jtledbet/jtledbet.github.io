@@ -19,10 +19,8 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 [hidden]{display:none!important}
 
 header{border-bottom:1px solid var(--border);padding-top:env(safe-area-inset-top)}
-.nav{max-width:1200px;margin:0 auto;padding:0 2rem;height:64px;display:flex;align-items:center;justify-content:space-between}
-.logo{font-size:1.1rem;font-weight:700;color:var(--text);text-decoration:none;display:flex;align-items:center;gap:1.15rem}
-.logo::before{content:'';width:8px;height:8px;background:var(--purple);border-radius:50%;box-shadow:0 0 8px var(--purple)}
-.nav a+a{color:var(--text);background:var(--purple-dim);text-decoration:none;font-size:.9rem;font-weight:500;padding:.4rem 1rem;border-radius:999px}
+.nav{max-width:1200px;margin:0 auto;padding:0 2rem;height:64px;display:flex;align-items:center;justify-content:flex-end}
+.nav a{color:var(--text);background:var(--purple-dim);text-decoration:none;font-size:.9rem;font-weight:500;padding:.4rem 1rem;border-radius:999px}
 
 #app{flex:1;width:100%;max-width:1000px;margin:0 auto;padding:1rem 1rem max(1rem,env(safe-area-inset-bottom));display:grid;gap:.5rem;grid-template:"them" minmax(min-content,1fr) "band" auto "you" minmax(min-content,1fr) / minmax(0,1fr)}
 section{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.75rem;padding:3.25rem 1rem 1rem;background:var(--card);border:1px solid var(--border);border-radius:14px}
@@ -105,12 +103,12 @@ section{transition:border-color .4s,box-shadow .4s}
 </style>
 </head>
 <body>
-<header><nav class="nav"><a class="logo" href="/">Jon Ledbetter</a><a href="/games/">Games</a></nav></header>
+<header><nav class="nav"><a href="/games/">Games</a></nav></header>
 <main id="app">
   <section id="them" aria-label="Opponent">
     <div class="tag"><div class="who"><h2 id="n1" dir="auto">Opponent</h2><span class="pill" id="p1" role="status" hidden></span></div><div class="score" id="s1" aria-label="Opponent’s score">0</div></div>
     <div id="invite">
-      <h1 id="ih" class="line"><span>Ready to play?</span><bdi></bdi><span></span></h1>
+      <h1 id="ih" class="line" hidden><span></span><bdi></bdi><span></span></h1>
       <input id="name" hidden placeholder="Name" aria-label="Name" dir="auto" autocomplete="nickname" spellcheck="false" enterkeyhint="go">
       <input id="link" hidden readonly aria-label="Game link">
       <div class="row" hidden><button class="cta" id="copy">Copy link</button><button class="cta alt" id="share" hidden>Share</button></div>
@@ -452,8 +450,9 @@ function draw() {
   if (joined && !typing && $('name').value !== (me.name || '')) $('name').value = me.name || '';
   $('band').hidden = !joined;
   const dropped = state === 'none' && foe;
+  $('ih').hidden = !joined;
   if (joined && !full && dropped) say('ih', '', rival, ' left');
-  else say('ih', !joined ? 'Ready to play?' : full ? 'Game’s full' : host ? 'Send this link' : 'You’re in');
+  else say('ih', !joined ? '' : full ? 'Game’s full' : host ? 'Send this link' : 'You’re in');
   $('link').hidden = $('copy').parentNode.hidden = full || !(host || dropped);
   $('copy').className = joined ? 'cta' : 'cta alt';
   const art = rolling || !showLast ? HIDDEN : ART[last.theirs];
