@@ -358,6 +358,7 @@ const fresh = mode => ({ mode, done: [] });
 const coarse = window.matchMedia && matchMedia('(pointer: coarse)').matches;
 
 function start(mode, reset) {
+  disarm();
   if (reset || !rounds[mode]) rounds[mode] = fresh(mode);
   if (reset) tries = {};
   game = rounds[mode];
@@ -404,14 +405,14 @@ const REGIONS = [
   'TX OK NM AZ',
   'WA OR CA NV ID MT WY UT CO AK HI',
 ].map(r => r.split(' '));
-function hint(ab) {
+function hint(ab, justEarned) {
   map.querySelectorAll('.hint').forEach(el => el.classList.remove('hint'));
   if (!ab || (tries[game.mode + ab] || 0) < HINT_AFTER) return false;
   const region = REGIONS.find(r => r.includes(ab)).filter(a => !game.done.includes(a)).map(a => byAbbr[a]);
   region.forEach(s => { s.el.classList.add('hint'); if (s.call) s.call.classList.add('hint'); });
-  // A hint you cannot see is no hint: zoom back out if any of the region is off screen.
-  const off = region.some(s => { const b = s.el.getBBox(); return b.x < view.x || b.y < view.y || b.x + b.width > view.x + view.w || b.y + b.height > view.y + view.h; });
-  if (off) setView(BASE);
+  // Show the whole region when the hint is first earned. After that keep the player's zoom, unless none of the region is in view.
+  const inView = region.some(s => { const b = s.el.getBBox(); return b.x < view.x + view.w && b.x + b.width > view.x && b.y < view.y + view.h && b.y + b.height > view.y; });
+  if (justEarned || !inView) setView(BASE);
   return true;
 }
 
@@ -434,7 +435,7 @@ function attempt(plateAb, targetAb) {
   const key = game.mode + plateAb;
   tries[key] = (tries[key] || 0) + 1;
   [t.el, t.call].filter(Boolean).forEach(el => { el.classList.remove('wrong'); void el.getBoundingClientRect(); el.classList.add('wrong'); });
-  const hinted = hint(plateAb);
+  const hinted = hint(plateAb, tries[key] === HINT_AFTER);
   if (game.mode === 'states') say(`Not there. ${p.name} ${hinted ? 'is somewhere in the highlighted area.' : 'goes somewhere else.'}`, 'bad');
   else say(`${p.capital} isn't the capital here.${hinted ? ' Its state is somewhere in the highlighted area.' : ''}`, 'bad');
   return false;
@@ -504,6 +505,7 @@ map.addEventListener('pointerdown', e => { if (!pts.size) moved = false; pts.set
 map.addEventListener('pointermove', e => {
   const p = pts.get(e.pointerId);
   if (!p) return;
+  if (!e.buttons) { pts.delete(e.pointerId); return; }   // released where we could not see it
   if (pts.size === 1) {
     const dx = e.clientX - p.x, dy = e.clientY - p.y;
     if (!moved && Math.hypot(dx, dy) < 8) return;
@@ -522,9 +524,14 @@ map.addEventListener('pointermove', e => {
   }
 });
 const dropPt = e => pts.delete(e.pointerId);
-map.addEventListener('pointerup', dropPt);
-map.addEventListener('pointercancel', dropPt);
-map.addEventListener('wheel', e => { e.preventDefault(); zoomAt(e.clientX, e.clientY, e.deltaY > 0 ? 1.25 : 0.8); }, { passive: false });
+window.addEventListener('pointerup', dropPt);
+window.addEventListener('pointercancel', dropPt);
+// Zoom in proportion to the scroll: one mouse notch is about 25%, a trackpad glides, sideways scrolling does nothing.
+map.addEventListener('wheel', e => {
+  e.preventDefault();
+  const dy = e.deltaY * (e.deltaMode ? 33 : 1) * (e.ctrlKey ? 0.01 : 0.0022);   // trackpad pinch arrives as ctrl + small deltas
+  if (dy) zoomAt(e.clientX, e.clientY, Math.exp(Math.max(-0.25, Math.min(0.25, dy))));
+}, { passive: false });
 const zoomBtn = f => () => { const r = map.getBoundingClientRect(); zoomAt(r.left + r.width / 2, r.top + r.height / 2, f); };
 $('zin').onclick = zoomBtn(0.6);
 $('zout').onclick = zoomBtn(1 / 0.6);
@@ -565,7 +572,7 @@ restartBtn.onclick = () => {
     armed = setTimeout(disarm, 3500);
     return;
   }
-  disarm(); start(game.mode, true);
+  start(game.mode, true);
 };
 
 function boot() {
