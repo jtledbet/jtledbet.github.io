@@ -41,13 +41,12 @@ section{transition:border-color .4s,box-shadow .4s}
 .met #foe{animation:pop .35s}.met #msg{color:var(--on)}
 .score{font-size:1.9rem;font-weight:700;line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
 
-#band{grid-area:band;text-align:center;padding:.6rem 1rem;min-height:86px;display:flex;flex-direction:column;justify-content:center}
+#band{grid-area:band;text-align:center;padding:.6rem 1rem;min-height:90px;display:flex;flex-direction:column;justify-content:center}
 .big{font-size:clamp(1.8rem,7vw,2.4rem);font-weight:700;letter-spacing:-.05em;line-height:1.1}
-#sub{margin-top:.3rem;min-height:1.5em;color:var(--muted);font-size:.95rem}
+#sub{margin-top:.3rem;color:var(--muted);font-size:.95rem}
 
 #invite{width:min(100%,420px);display:grid;gap:.75rem;text-align:center}
 #invite h1{font-size:1.6rem;letter-spacing:-.04em;line-height:1.15}
-#invite p{color:var(--muted)}
 #link{width:100%;font:16px/1.2 ui-monospace,Consolas,monospace;padding:.8rem 1rem;border:1px solid var(--border);border-radius:10px;background:var(--bg);color:var(--text);text-overflow:ellipsis}
 .row{display:flex;gap:.6rem}
 .cta{flex:1;min-height:48px;border-radius:999px;background:var(--purple-light);color:var(--bg);font-weight:700;padding:0 1rem;transition:background .2s}
@@ -80,14 +79,14 @@ section{transition:border-color .4s,box-shadow .4s}
   .tag{top:1.25rem;left:1.75rem;right:1.75rem}.score{font-size:2.6rem}.who h2{font-size:1.1rem}.pill{font-size:.95rem}
 }
 @media(max-width:559px) and (max-height:700px){
-  #band{min-height:72px;padding:.3rem 1rem}section{gap:.4rem;padding-top:2.6rem}.tag{top:.5rem}
+  #band{min-height:78px;padding:.3rem 1rem}section{gap:.4rem;padding-top:2.6rem}.tag{top:.5rem}
   #app{padding-top:.5rem;padding-bottom:max(.5rem,env(safe-area-inset-bottom))}
-  #sub,#invite p{font-size:.85rem}#invite{gap:.5rem}#invite h1{font-size:1.4rem}#link{padding:.6rem 1rem}.cta{min-height:44px}.move{padding:.5rem .5rem .4rem}
+  #sub{font-size:.85rem}#invite{gap:.5rem}#invite h1{font-size:1.4rem}#link{padding:.6rem 1rem}.cta{min-height:44px}.move{padding:.5rem .5rem .4rem}
 }
 @media(max-width:640px),(max-height:520px){.nav{height:52px;padding:0 1.25rem}}
 @media(min-width:560px) and (min-aspect-ratio:1/1) and (max-height:520px){
   .nav{height:42px}#app{grid-template-rows:auto minmax(min-content,1fr);align-content:stretch;gap:.5rem;padding:.25rem 1rem .5rem}
-  #band{min-height:0;padding:.25rem}.big{font-size:1.5rem}#sub{margin:0;font-size:.85rem}
+  #band{min-height:3.45rem;padding:.25rem}.big{font-size:1.5rem}#sub{margin:0;font-size:.85rem}
   section{padding:2.5rem .75rem .5rem;gap:.3rem}.tag{top:.6rem;left:1rem;right:1rem}.score{font-size:1.5rem}
   .move{padding:.5rem}#invite{gap:.4rem}#invite h1{font-size:1.2rem}#link{padding:.5rem .8rem}.cta{min-height:44px}
 }
@@ -104,14 +103,13 @@ section{transition:border-color .4s,box-shadow .4s}
     <div class="tag"><div class="who"><h2 id="n1">Them</h2><span class="pill" id="p1" role="status" hidden></span></div><div class="score" id="s1" aria-label="Their score">0</div></div>
     <div id="invite">
       <h1 id="ih">Ready to play?</h1>
-      <p id="ip" hidden></p>
       <input id="link" hidden readonly aria-label="Game link">
       <div class="row" hidden><button class="cta" id="copy">Copy link</button><button class="cta alt" id="share" hidden>Share</button></div>
       <button class="cta" id="play" hidden>Play</button>
     </div>
     <div id="foe" class="idle" hidden></div>
   </section>
-  <div id="band" hidden role="status" aria-live="polite"><div class="big" id="msg"></div><p id="sub"></p></div>
+  <div id="band" hidden role="status" aria-live="polite"><div class="big" id="msg"></div><p id="sub" hidden></p></div>
   <section id="you" aria-label="You">
     <div class="tag"><div class="who"><h2 id="n0">You</h2><span class="pill me" id="p0" hidden>You</span></div><div class="score" id="s0" aria-label="Your score">0</div></div>
     <div id="moves"></div>
@@ -307,7 +305,7 @@ async function seat() {
     const first = earlier(other);
     if (first !== foe.first) { foe.first = first; await send(); }
   }
-  if (here && !was && document.hidden) document.title = '● They joined! Rock Paper Scissors';
+  if (here && !was && document.hidden) document.title = '● They joined Rock Paper Scissors';
 }
 
 const commit = () => sha([me.id, me.e, me.n, me.move, me.nonce].join('|')).then(b64);
@@ -405,11 +403,9 @@ function draw() {
   $('invite').hidden = seen;
   $('foe').hidden = !seen;
   $('play').hidden = joined;
-  $('band').hidden = $('ip').hidden = !joined;
+  $('band').hidden = !joined;
   const dropped = state === 'none' && foe;
   put($('ih'), !joined ? 'Ready to play?' : full ? 'Game’s full' : dropped ? 'They left' : host ? 'Send this link' : 'You’re in');
-  put($('ip'), full ? 'Two people are playing. You’re up if one leaves.' : dropped ? 'The link still works if they want back in.' :
-    host ? 'Whoever opens it plays you.' : 'The other player isn’t here yet. Keep this open.');
   $('link').hidden = $('copy').parentNode.hidden = full || !(host || dropped);
   $('copy').className = joined ? 'cta' : 'cta alt';
   const art = rolling || !showLast ? HIDDEN : ART[last.theirs];
@@ -428,18 +424,18 @@ function draw() {
   /* middle */
   let a, b = '';
   if (rolling) a = MOVES[beat];
-  else if (!online()) { const slow = Date.now() - link.down > 8000; a = slow ? 'Can’t connect' : foe ? 'Reconnecting' : 'Connecting'; if (slow) b = 'The game servers aren’t answering. Still trying.'; }
+  else if (!online()) a = Date.now() - link.down > 8000 ? 'Can’t connect' : foe ? 'Reconnecting' : 'Connecting';
   else if (full) a = 'Waiting for a seat';
   else if (greet) a = 'You’re connected';
-  else if (!seen) { a = me.c ? 'Locked in' : 'Pick any time'; b = me.c ? 'They won’t see it until they’ve picked too.' : 'You don’t have to wait for them.'; }
-  else if (me.c) { a = 'Locked in'; b = 'Waiting for them.'; }
+  else if (me.c) a = 'Locked in';
+  else if (!seen) a = '';
   else if (showLast) {
     a = { win: 'You win', lose: 'You lose', tie: 'Tie', void: 'Void round' }[last.out];
-    b = last.out === 'void' ? 'Their move didn’t match what they locked in.' : last.out === 'tie' ? 'Both picked ' + MOVES[last.mine].toLowerCase() + '.' :
+    b = last.out === 'void' ? '' : last.out === 'tie' ? 'Both picked ' + MOVES[last.mine].toLowerCase() + '.' :
       VERB[last.out === 'win' ? last.mine : last.theirs] + '.';
-    b += theyPicked ? ' They’ve already picked again.' : ' Pick to go again.';
+    if (theyPicked) b = (b + ' They’ve picked.').trim();
   } else { a = 'Pick a move'; b = theyPicked ? 'They’re locked in.' : ''; }
-  put($('msg'), a); put($('sub'), b);
+  put($('msg'), a); put($('sub'), b); $('msg').hidden = !a; $('sub').hidden = !b;
 }
 
 /* ---------- link ---------- */
@@ -495,7 +491,7 @@ function connect() {
 }
 
 run(async () => {
-  if (!SAFE) { $('invite').hidden = true; $('band').hidden = false; put($('msg'), 'Needs HTTPS'); put($('sub'), 'Open this page over https://'); return; }
+  if (!SAFE) { $('invite').hidden = true; $('band').hidden = false; put($('msg'), 'Needs HTTPS'); return; }
   key = await crypto.subtle.importKey('raw', await sha('rps-key|' + secret), 'AES-GCM', false, ['encrypt', 'decrypt']);
   room = b64((await sha('rps-topic|' + secret)).slice(0, 16));
   byePacket = await seal({ id: me.id, bye: 1 });
