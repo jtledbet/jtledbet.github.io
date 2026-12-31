@@ -207,7 +207,7 @@ section{transition:border-color .4s,box-shadow .4s}
     <div id="more"><div id="reacts" hidden></div><button class="new" id="again" hidden>Find a match</button><button class="new" id="fresh">New game link</button><span id="r0" class="react" aria-hidden="true"></span></div>
   </section>
 </main>
-<footer id="version">v0.8.1</footer>
+<footer id="version">v0.8.2</footer>
 <script>
 {
 'use strict';
@@ -269,6 +269,37 @@ const cut = v => { let c = '', n = 0; for (const l of letters(v.slice(0, 2000)))
 const clean = v => typeof v !== 'string' ? '' : cut(v.slice(0, 2000).normalize().replace(/\uFEFF/g, '').replace(/[\s\u2800]+/g, ' ')
   .replace(KEEP, (m, icon) => icon || '').replace(/(\p{M}{3})\p{M}+/gu, '$1').replace(/ +/g, ' ').trim()).trim();
 
+/* A stranger's name with a slur in it is no name. The check is here, on the page that would show it, because a sender can skip their own.
+   Only hashes, since anyone can read this page; tools/names.cjs makes them. INSIDE counts anywhere in a name, WHOLE only as a word of its own.
+   Looks past digits and signs used as letters, spaces, dots, accents and repeated letters. */
+const INSIDE = new Set('11sx6ip 15fvo3p 15jvy4m 15p9yeb 16w61hn 19mj789 1gz1sbg 1ogqgnx 1s6uih8 1wktobu 1xd8dv5 1ycbij3 29c4dz 3oq1e6 dn85c5 f79hgw kuqgof q3ld0h u2ye6n vaxalk w1l9s4 xfur5q'.split(' '));
+const WHOLE = new Set('105ktmv 10yzs8e 157bpup 161gpzq 16jf6u5 18kg7af 1bxbdau 1ddoja5 1ds6z2p 1eh4j17 1fcbu2d 1fhzz46 1frjwlp 1gepina 1jlycjm 1kkzf58 1kloy5a 1m768du 1n3nn2q 1oy6sy6 1p1uv49 1q5twaw 1ubmu64 1wfnhou 1x6y0cl 1xifnkp 5kl94a 5wga14 6ichpm 6q2uh6 6u4ocd aezi5r akzob1 c4mdmo cjpb2n dza7g3 f4adsx lkin7j pqb3iw q7celv rkfry0 t8t74x u74m7v v2kk62 w55gv8 ykn8e7'.split(' '));
+const LOOKS = Object.fromEntries('0o 3e 4a @a 5s $s 7t +t 8b 9g 6g !i |i €e аa еe оo рp сc уy хx іi ѕs кk тt гr ԁd ɡg ıi αa εe οo ρp νv κk ιi τt'.split(' ').map(x => [...x]));
+const mix = (h, c) => Math.imul(h ^ c.codePointAt(0), 16777619) >>> 0;
+/* A letter held down can stand for one or for two, so both are tried. */
+const spells = (text, list, whole) => {
+  const runs = text.slice(0, 40).match(/(.)\1*/gu) || [];
+  return runs.some((_, i) => {
+    if (whole && i) return false;
+    let hs = [2166136261];
+    for (let j = i; j < runs.length && j < i + 13; j++) {
+      const [c, twice] = runs[j];
+      hs = hs.flatMap(h => twice ? [mix(h, c), mix(mix(h, c), c)] : [mix(h, c)]);
+      if ((!whole || j === runs.length - 1) && hs.some(h => list.has(h.toString(36)))) return true;
+    }
+    return false;
+  });
+};
+const rude = v => {
+  const low = v.normalize('NFKD').toLowerCase().replace(/\p{M}/gu, '').replace(/jaap|whittler/g, ' ');   // two ordinary names that would match by a repeated letter
+  return [low, ...['i', 'l'].map(one => [...low].map(c => c === '1' ? one : LOOKS[c] || c).join(''))].some(t => {
+    const words = t.split(/\P{L}+/u).filter(Boolean), all = words.join('');
+    return spells(all, INSIDE) || [...words, all].some(w => spells(w, WHOLE, true));
+  });
+};
+const judged = new Map();   // the same name comes with every message
+const polite = n => { if (!n) return ''; if (!judged.has(n)) { if (judged.size > 50) judged.clear(); judged.set(n, rude(n)); } return judged.get(n) ? '' : n; };
+
 /* ---------- state ----------
    e = match epoch (highest wins, so both sides agree when a match restarts)
    n = round, c = commitment, move/nonce = its secret, shown = reveal sent,
@@ -278,7 +309,7 @@ let me = fresh();
 let foe = null;            // { id, c, first, met, name, moved } : c is the first commitment seen this round, locked in;
                            // first = my number is 1; met = the "connected" moment has been shown; moved = I have made a move against them
 let score = [0, 0], last = null, host = !given || made();   // host = this page made the link
-let stranger = false;     // this room came from "Find a match": names are neither sent nor shown
+let stranger = false;     // this room came from "Find a match": a name with a slur in it isn't shown
 let here = false, full = false, seq = 0, joined = false, holdFor = 0;
 const peers = new Map();   // id -> { st, seen }
 
@@ -428,7 +459,7 @@ async function send() {
   const p = await seal({
     id: me.id, t: me.t, p: claim(), q: seq, vs: foe && foe.id, e: me.e, n: me.n, c: me.c,
     rv: me.shown ? [me.move, me.nonce] : null, pv: me.pv,
-    name: !stranger && me.name || undefined,   // no name, no field: the same message as before 0.5
+    name: me.name || undefined,   // no name, no field: the same message as before 0.5
     re: sent - mine.at < REACT ? [mine.at, mine.i] : undefined   // older pages ignore it
   });
   link.put(p);
@@ -448,7 +479,7 @@ async function receive(data) {
   if (!s || s.id === me.id) return;
   if (s.bye && isStr(s.id, 20)) { const p = peers.get(s.id); if (p && !p.left) { p.left = true; p.seen = Math.min(p.seen, Date.now() - GONE + HOLD); setTimeout(() => run(async () => { await seat(); meet(); draw(); }), HOLD + 50); } return; }
   if (!valid(s)) return;
-  s.name = stranger ? '' : clean(s.name);   // optional: 0.4 pages don't send one
+  s.name = stranger ? polite(clean(s.name)) : clean(s.name);   // optional: 0.4 pages don't send one
   const old = peers.get(s.id);
   if (old && s.q <= old.st.q) return;
   if (!old && peers.size > 30) return;
@@ -552,12 +583,12 @@ function chime() {
 /* ---------- reactions ----------
    Not part of the match. Each has the time it was sent, so a repeat, or a reload, doesn't show it twice. */
 function react(i) {
-  const now = Date.now();
-  if (!facing() || now - mine.at < 400) return;   // the relay cuts off anyone who sends too much
-  mine = { at: now, i };
+  const now = Date.now(), vs = cpu.on && !facing();
+  if (!vs && !facing() || now - Math.max(mine.at, cpu.waved) < 400) return;   // the relay cuts off anyone who sends too much
+  if (vs) cpu.waved = now; else mine = { at: now, i };
   const b = $('reacts').children[i];
   $('r0').style.left = b.offsetLeft + b.offsetWidth / 2 - 20 + 'px'; flash('r0', i, 1200);
-  run(send);
+  if (vs) answer(i); else run(send);
 }
 function reacted(v) {
   if (!Array.isArray(v) || !Number.isFinite(v[0]) || !REACTIONS[v[1]] || v[0] <= (foe.re || 0)) return;
@@ -565,12 +596,12 @@ function reacted(v) {
   if (document.hidden) unseen = v[1]; else flash('r1', v[1], 2400);
 }
 let unseen = -1;   // arrived while this tab was in the background
-const flashing = {};
+const flashing = {}, unflash = id => { clearTimeout(flashing[id]); $(id).className = 'react'; $(id).textContent = ''; };
 function flash(id, i, ms) {
   const e = $(id); clearTimeout(flashing[id]);
   e.className = 'react'; e.textContent = ''; void e.offsetWidth;   // starts again if one is still showing
   e.textContent = REACTIONS[i][0]; e.className = 'react on';
-  flashing[id] = setTimeout(() => { e.className = 'react'; e.textContent = ''; }, ms);
+  flashing[id] = setTimeout(() => unflash(id), ms);
 }
 
 /* Wins in a row: above 0 mine, below 0 theirs. A tie doesn't end it. */
@@ -627,7 +658,7 @@ const pick = m => { $('name').blur(); return run(async () => {
    Someone to play while nobody is there. It lives only in this page: nothing about it is sent, and people come first.
    It looks for habits in the rounds already played, and makes its move before I make mine. So it can't peek, only guess.
    log = the rounds so far, [my move, its move] */
-const cpu = { on: false, since: 0, left: 0, score: [0, 0], last: null, log: [], next: 0, ...kept };
+const cpu = { on: false, since: 0, left: 0, score: [0, 0], last: null, log: [], next: 0, waved: 0, mood: 0, ...kept };
 /* Ways to guess my next move from the rounds in h. Each looks back for moments like this one, and says what I did next. */
 const like = (h, key) => {
   const votes = [0, 0, 0], now = key(h, h.length);
@@ -658,6 +689,13 @@ function think(h) {
   return best < 0 || dice(5) === 0 ? dice(3) : (best + 1) % 3;
 }
 if (!kept) cpu.next = dice(3);
+/* It reacts too, now and then: always to a wave, mostly to the rest, and sometimes to how a round went. */
+const ANSWERS = [[0], [1, 4], [1, 3], [0, 1], [1, 2]], FEELS = { win: [2, 3, 4], lose: [1, 0], tie: [2, 1] };   // by what I sent, and by how I did
+function feel(options, soon) {
+  clearTimeout(cpu.mood);
+  cpu.mood = setTimeout(() => { if (cpu.on && !document.hidden) flash('r1', options[dice(options.length)], 2400); }, soon + dice(700));
+}
+const answer = i => { if (!i || dice(4)) feel(ANSWERS[i], 600); };
 /* Is the computer in the other seat? Once in, it stays until someone comes, also while my connection is down. */
 function sit(state) {
   const now = Date.now();
@@ -670,13 +708,14 @@ function sit(state) {
   cpu.on = true; cpu.last = null; playing++; beat = -1; shownScore = [...cpu.score];
 }
 /* Someone is here. A press meant for the computer mustn't count against them, so the moves rest for a moment. */
-function rise() { cpu.on = false; cpu.left = Date.now(); mark('hit', ''); playing++; beat = -1; shownScore = [...score]; setTimeout(draw, REST + 20); }
+function rise() { clearTimeout(cpu.mood); unflash('r1'); cpu.on = false; cpu.left = Date.now(); mark('hit', ''); playing++; beat = -1; shownScore = [...score]; setTimeout(draw, REST + 20); }
 const REST = 600;
 function duel(m) {
   const theirs = cpu.next, out = ['tie', 'win', 'lose'][(m - theirs + 3) % 3];
   if (out === 'win') cpu.score[0]++; if (out === 'lose') cpu.score[1]++;
   cpu.log.push([m, theirs]); if (cpu.log.length > 200) cpu.log.shift();
   cpu.last = { mine: m, theirs, out, at: 0, run: streak(cpu.last, out) }; cpu.next = think(cpu.log);
+  if (!dice(6)) feel(FEELS[out], 1300);
   play(); draw();
 }
 
@@ -751,7 +790,7 @@ function draw() {
   /* names and connection */
   /* My name can be changed until my first move against this opponent. The field stays while it is being
      typed in, so a phone's keyboard doesn't close and no letter is taken as a move. */
-  const typing = joined && document.activeElement === $('name'), edit = !joined || typing || !(stranger || full || foe && foe.moved);
+  const typing = joined && document.activeElement === $('name'), edit = !joined || typing || !(full || foe && foe.moved);
   if (joined && !typing && $('name').value !== (me.name || '')) $('name').value = me.name || '';
   $('name').hidden = !edit; $('mine').className = edit ? 'mine edit' : 'mine';
   /* An arrow to the field while it is empty, until someone joins. */
@@ -759,7 +798,7 @@ function draw() {
   $('hint').hidden = !hint; put($('tip'), HINT);
   if (hint) $('name').setAttribute('aria-describedby', 'tip'); else $('name').removeAttribute('aria-describedby');   // a hidden description would still be read
   /* Without a name I am "You", said once: the heading takes over from the label when the field goes. */
-  const shown = edit ? $('name').value : full || stranger ? '' : me.name;
+  const shown = edit ? $('name').value : full ? '' : me.name;
   put($('n0'), shown || 'You'); put($('n1'), rival);
   /* Until someone has joined, the other seat is empty: no name and no score there. The score keeps its room, so nothing moves. */
   const empty = !foe && !full && !vs;
@@ -782,7 +821,7 @@ function draw() {
   $('foe').hidden = !seen && !alone && !vs;
   $('play').hidden = joined; $('quick').hidden = full || seen || !(host || dropped); $('quick').parentNode.hidden = joined && $('quick').hidden;
   put($('quick'), lobby.on ? 'Finding a match' : 'Find a match'); $('quick').className = lobby.on ? 'cta alt on' : 'cta alt';
-  $('reacts').hidden = !seen;
+  $('reacts').hidden = !seen && !vs;
   $('band').hidden = !joined;
   $('ih').hidden = !joined || vs || lobby.on && !dropped;
   if (dropped && !full) say('ih', '', rival, ' left'); else say('ih', !joined || lobby.on && !full ? '' : full ? 'Game’s full' : 'Send this link');
@@ -855,7 +894,7 @@ $('link').value = location.href;
 $('link').onclick = () => $('link').select();
 /* Taking the link counts as Play: whoever opens it should find you here. */
 $('link').oncopy = e => { if (stranger && !facing()) { e.clipboardData.setData('text/plain', mylink()); e.preventDefault(); } connect(); };
-/* A link sent from a room shared with a stranger would lead a friend to a game without names. So sending one starts a room of my own. */
+/* A stranger still knows the room we shared. So sending a link from there starts a room of my own. */
 const mylink = () => { if (stranger && !facing() && $('link').value === location.href) { const c = code(); $('link').value = location.href.split('#')[0] + '#' + c; run(async () => { await enter(c, true); draw(); }); } return $('link').value; };
 let byHand = false;   // copying failed: the link stays in view
 $('copy').onclick = async () => {
