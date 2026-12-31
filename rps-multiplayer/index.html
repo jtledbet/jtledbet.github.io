@@ -91,11 +91,11 @@ section{transition:border-color .4s,box-shadow .4s}
 @media(hover:hover){.new:hover{color:var(--text)}}
 /* Reactions share a line with the button under the moves, so they take up no height. */
 #more{position:relative;display:flex;justify-content:center;align-items:center;width:min(100%,480px)}
-#reacts{display:flex}#reacts:not([hidden])+.new{margin-left:auto;padding:0 .4rem;white-space:nowrap}
-#reacts button{width:40px;height:44px;font-size:1.45rem;line-height:1;border-radius:10px;transition:background .2s,transform .12s}
+#reacts{display:flex;flex:0 1 200px}#reacts:not([hidden])+.new{flex:none;margin-left:auto;padding:0 .4rem;white-space:nowrap}
+#reacts button{flex:1;height:44px;font-size:1.45rem;line-height:1;border-radius:10px;transition:background .2s,transform .12s}
 @media(hover:hover){#reacts button:hover{background:var(--purple-dim)}}
 #reacts button:active{transform:scale(.85)}
-@media(max-width:340px){#reacts button{width:36px}}
+@media(max-width:340px){#reacts button{font-size:1.25rem}}
 /* Mine rises from its button, the other player's shows in the corner of their card. Neither takes taps or room. */
 .react{position:absolute;z-index:1;line-height:1;pointer-events:none;visibility:hidden}
 .react.on{visibility:visible}
@@ -173,7 +173,7 @@ const REACT = 3000;  // a reaction is repeated in messages this long, in case on
 const HOLD = 3000;   // a reload says goodbye too, so keep the seat this long before giving it away
 
 const MOVES = ['Rock', 'Paper', 'Scissors'];
-const REACTIONS = [['👋', 'Wave'], ['😂', 'Laugh'], ['😮', 'Wow'], ['👏', 'Clap']];   // what is shown, and its name for screen readers
+const REACTIONS = [['👋', 'Wave'], ['😂', 'Laugh'], ['😮', 'Wow'], ['👏', 'Clap'], ['😡', 'Angry']];   // what is shown, and its name for screen readers
 const VERB = ['Rock breaks scissors', 'Paper covers rock', 'Scissors cut paper'];
 const ART = [
   '<svg viewBox="0 0 100 100" aria-hidden="true"><path fill="#6d7488" d="M18 72 9 48 27 22 54 13 82 27 92 55 79 80 42 87z"/><path fill="#b3bacb" d="M27 22 54 13 50 40 24 50 9 48z"/><path fill="#8f97aa" d="M54 13 82 27 92 55 66 58 50 40z"/><path fill="#4d5367" d="M18 72 24 50 50 40 66 58 42 87z"/></svg>',
@@ -427,7 +427,7 @@ function react(i) {
   if (!facing() || now - mine.at < 400) return;   // the relay cuts off anyone who sends too much
   mine = { at: now, i };
   const b = $('reacts').children[i];
-  $('r0').style.left = b.offsetLeft + 'px'; flash('r0', i, 1200);
+  $('r0').style.left = b.offsetLeft + b.offsetWidth / 2 - 20 + 'px'; flash('r0', i, 1200);
   run(send);
 }
 function reacted(v) {
