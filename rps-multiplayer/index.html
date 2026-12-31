@@ -55,6 +55,8 @@ section{transition:border-color .4s,box-shadow .4s}
 .met section{border-color:var(--on);box-shadow:0 0 0 1px var(--on)}
 .met #foe{animation:pop .35s}.met #msg{color:var(--on)}
 .score{font-size:1.9rem;font-weight:700;line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+/* A score that has just gone up. With reduced motion it only changes color for that moment. */
+.score.up{color:var(--purple-light);text-shadow:0 0 .5em var(--purple-light);animation:score 1.2s ease-out}
 
 #band{grid-area:band;text-align:center;padding:.6rem 1rem;min-height:90px;display:flex;flex-direction:column;justify-content:center}
 .big{font-size:clamp(1.8rem,7vw,2.4rem);font-weight:700;letter-spacing:-.05em;line-height:1.1}
@@ -87,6 +89,18 @@ section{transition:border-color .4s,box-shadow .4s}
 .shake.on svg{animation:shake .24s infinite}
 .new{color:var(--muted);min-height:44px;padding:0 .8rem;font-size:.85rem}
 @media(hover:hover){.new:hover{color:var(--text)}}
+/* Reactions share a line with the button under the moves, so they take up no height. */
+#more{position:relative;display:flex;justify-content:center;align-items:center;width:min(100%,480px)}
+#reacts{display:flex}#reacts:not([hidden])+.new{margin-left:auto;padding:0 .4rem;white-space:nowrap}
+#reacts button{width:40px;height:44px;font-size:1.45rem;line-height:1;border-radius:10px;transition:background .2s,transform .12s}
+@media(hover:hover){#reacts button:hover{background:var(--purple-dim)}}
+#reacts button:active{transform:scale(.85)}
+@media(max-width:340px){#reacts button{width:36px}}
+/* Mine rises from its button, the other player's shows in the corner of their card. Neither takes taps or room. */
+.react{position:absolute;z-index:1;line-height:1;pointer-events:none;visibility:hidden}
+.react.on{visibility:visible}
+#r1{right:1.25rem;bottom:1rem;font-size:clamp(2.75rem,13vw,4.5rem)}#r1.on{animation:hello 2.4s ease-out both}
+#r0{bottom:100%;width:40px;text-align:center;font-size:2rem}#r0.on{animation:rise 1.2s ease-out both}
 
 @media(min-width:560px) and (min-aspect-ratio:1/1){
   #app{grid-template:"band band" auto "you them" minmax(min-content,480px) / minmax(0,1fr) minmax(0,1fr);gap:1rem;align-content:center;padding:1rem 2rem 3rem}
@@ -112,6 +126,9 @@ section{transition:border-color .4s,box-shadow .4s}
 @keyframes shake{0%,100%{transform:translateY(0)}50%{transform:translateY(-14%)}}
 @keyframes bob{0%,100%{transform:translateY(-10%)}50%{transform:translateY(10%)}}
 @keyframes blink{50%{opacity:.3}}
+@keyframes score{0%{transform:scale(1)}20%{transform:scale(1.7)}55%{transform:scale(1.5)}100%{transform:scale(1)}}
+@keyframes rise{0%{transform:translateY(100%);opacity:0}25%{transform:scale(1.3);opacity:1}70%{opacity:1}100%{transform:translateY(-70%);opacity:0}}
+@keyframes hello{0%{transform:scale(.3);opacity:0}10%{transform:scale(1.25) rotate(-12deg);opacity:1}20%{transform:rotate(10deg)}30%{transform:rotate(-8deg)}40%{transform:none}85%{transform:none;opacity:1}100%{transform:scale(.8);opacity:0}}
 @keyframes pop{0%{transform:scale(.8)}60%{transform:scale(1.08)}100%{transform:scale(1)}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -129,12 +146,13 @@ section{transition:border-color .4s,box-shadow .4s}
       <button class="cta" id="play" hidden>Play</button>
     </div>
     <div id="foe" class="idle" hidden></div>
+    <p id="r1" class="react" role="status"></p>
   </section>
   <div id="band" hidden role="status" aria-live="polite"><div class="big" id="msg"></div><p id="sub" class="line" hidden><span></span><bdi></bdi><span></span></p></div>
   <section id="you" aria-label="You">
     <div class="tag"><div class="who"><div class="mine" id="mine"><h2 id="n0" dir="auto">You</h2><input id="name" hidden placeholder="Name" aria-label="Name" dir="auto" autocomplete="nickname" spellcheck="false" enterkeyhint="go"><label id="hint" for="name" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5v13M2.5 9 8 14.5 13.5 9"/></svg><span id="tip"></span></label></div><span class="pill me" id="p0" hidden>You</span></div><div class="score" id="s0" aria-label="Your score">0</div></div>
     <div id="moves"></div>
-    <button class="new" id="fresh">New game link</button>
+    <div id="more"><div id="reacts" hidden></div><button class="new" id="fresh">New game link</button><span id="r0" class="react" aria-hidden="true"></span></div>
   </section>
 </main>
 <script>
@@ -151,9 +169,11 @@ const RESULT = 2500; // a result stays at least this long, then makes way once t
 const LOOK = 1200;    // coming back to a tab: how long the connection has to prove itself before it is replaced
 const MET = 1800;    // how long the "connected" moment stays up
 const TOAST = 4000;  // how long "Ann joined" stays up
+const REACT = 3000;  // a reaction is repeated in messages this long, in case one is lost
 const HOLD = 3000;   // a reload says goodbye too, so keep the seat this long before giving it away
 
 const MOVES = ['Rock', 'Paper', 'Scissors'];
+const REACTIONS = [['👋', 'Wave'], ['😂', 'Laugh'], ['😮', 'Wow'], ['👏', 'Clap']];   // what is shown, and its name for screen readers
 const VERB = ['Rock breaks scissors', 'Paper covers rock', 'Scissors cut paper'];
 const ART = [
   '<svg viewBox="0 0 100 100" aria-hidden="true"><path fill="#6d7488" d="M18 72 9 48 27 22 54 13 82 27 92 55 79 80 42 87z"/><path fill="#b3bacb" d="M27 22 54 13 50 40 24 50 9 48z"/><path fill="#8f97aa" d="M54 13 82 27 92 55 66 58 50 40z"/><path fill="#4d5367" d="M18 72 24 50 50 40 66 58 42 87z"/></svg>',
@@ -200,7 +220,7 @@ const clean = v => typeof v !== 'string' ? '' : cut(v.slice(0, 2000).normalize()
    pv = my previous round, kept so a lagging opponent can still finish it */
 let me = { id: rnd(9), t: Date.now(), e: Date.now(), n: 1, c: null, move: null, nonce: null, shown: false, pv: null, name: '' };
 let foe = null;            // { id, c, first, met, name, moved } : c is the first commitment seen this round, locked in;
-                           // first = I'm Player 1; met = the "connected" moment has been shown; moved = I have made a move against them
+                           // first = my number is 1; met = the "connected" moment has been shown; moved = I have made a move against them
 let score = [0, 0], last = null, host = !given || made();   // host = this page made the link
 let here = false, full = false, seq = 0, joined = false, holdFor = 0;
 const peers = new Map();   // id -> { st, seen }
@@ -277,13 +297,14 @@ const seal = async obj => {
 };
 
 /* ---------- protocol: always send whole state, so lost or repeated messages don't matter ---------- */
-let sent = 0;
+let sent = 0, mine = { at: 0, i: 0 };   // mine = my latest reaction
 async function send() {
   sent = Date.now(); seq = Math.max(seq + 1, sent);
   const p = await seal({
     id: me.id, t: me.t, p: claim(), q: seq, vs: foe && foe.id, e: me.e, n: me.n, c: me.c,
     rv: me.shown ? [me.move, me.nonce] : null, pv: me.pv,
-    name: me.name || undefined   // no name, no field: the same message as before 0.5
+    name: me.name || undefined,   // no name, no field: the same message as before 0.5
+    re: sent - mine.at < REACT ? [mine.at, mine.i] : undefined   // older pages ignore it
   });
   link.put(p);
 }
@@ -309,14 +330,16 @@ async function receive(data) {
   peers.set(s.id, { st: s, seen: Date.now() });
   const isNew = !old || old.left || Date.now() - old.seen >= GONE;
   await seat(); meet();
+  if (here && foe.id === s.id && s.vs === me.id) reacted(s.re);
   const changed = await step();
   /* Answering keeps a hidden tab alive even when the browser throttles its timers. */
   if (changed || isNew || Date.now() - sent > BEAT - 500) await send();
   draw();
 }
 
-/* Player 1 made the link. Whoever has a number keeps it when someone new sits down;
-   with no number on either side, the earliest arrival is Player 1. 0 = no number yet.
+/* Not shown since 0.5.13, but tabs left open on an older version show it, so both sides still settle it.
+   Number 1 made the link. Whoever has a number keeps it when someone new sits down;
+   with no number on either side, the earliest arrival is number 1. 0 = no number yet.
    Every message carries the sender's number, and seat() compares it with mine. If both of us
    hold the same one, the same tie-break runs on both pages, so exactly one of us changes. */
 const claim = () => foe ? (foe.first ? 1 : 2) : host ? 1 : 0;
@@ -397,6 +420,30 @@ function chime() {
   }).catch(() => {});
 }
 
+/* ---------- reactions ----------
+   Not part of the match. Each has the time it was sent, so a repeat, or a reload, doesn't show it twice. */
+function react(i) {
+  const now = Date.now();
+  if (!facing() || now - mine.at < 400) return;   // the relay cuts off anyone who sends too much
+  mine = { at: now, i };
+  const b = $('reacts').children[i];
+  $('r0').style.left = b.offsetLeft + 'px'; flash('r0', i, 1200);
+  run(send);
+}
+function reacted(v) {
+  if (!Array.isArray(v) || !Number.isFinite(v[0]) || !REACTIONS[v[1]] || v[0] <= (foe.re || 0)) return;
+  foe.re = v[0];
+  if (document.hidden) unseen = v[1]; else flash('r1', v[1], 2400);
+}
+let unseen = -1;   // arrived while this tab was in the background
+const flashing = {};
+function flash(id, i, ms) {
+  const e = $(id); clearTimeout(flashing[id]);
+  e.className = 'react'; e.textContent = ''; void e.offsetWidth;   // starts again if one is still showing
+  e.textContent = REACTIONS[i][0]; e.className = 'react on';
+  flashing[id] = setTimeout(() => { e.className = 'react'; e.textContent = ''; }, ms);
+}
+
 const commit = () => sha([me.id, me.e, me.n, me.move, me.nonce].join('|')).then(b64);
 
 /* New match. Both pages start one when they meet and settle on the later, so a move made in between carries over. */
@@ -444,7 +491,7 @@ const pick = m => { $('name').blur(); return run(async () => {
 }); };
 
 /* ---------- view ---------- */
-let beat = -1, shownScore = [0, 0], playing = 0, met = 0;
+let beat = -1, shownScore = [...score], playing = 0, met = 0;
 function play() {
   const id = ++playing, still = matchMedia('(prefers-reduced-motion:reduce)').matches || document.hidden;
   if (still) { beat = -1; return; }
@@ -454,6 +501,9 @@ function play() {
 }
 
 $('moves').innerHTML = MOVES.map((m, i) => `<button class="move" data-i="${i}">${ART[i]}<span>${m}</span></button>`).join('');
+REACTIONS.forEach(([icon, name], i) => {
+  const b = document.createElement('button'); b.textContent = icon; b.setAttribute('aria-label', name); b.onclick = () => react(i); $('reacts').append(b);
+});
 const btns = [...document.querySelectorAll('.move')];
 btns.forEach((b, i) => b.onclick = () => pick(i));
 addEventListener('keydown', e => {
@@ -476,12 +526,18 @@ function label() {
 }
 let foeArt = '';
 let tied = '', looking = 0;   // what was last shown, and until when a returning tab may keep showing it
+/* Make a score stand out for a moment when it goes up. */
+const raised = new Map();
+function raise(el) {
+  clearTimeout(raised.get(el)); el.classList.add('up');
+  raised.set(el, setTimeout(() => el.classList.remove('up'), 1200));
+}
 function draw() {
   if (!SAFE) return;            // the "Needs HTTPS" screen stays
   label();
   if (document.hidden) return;   // nobody is looking, and slowed timers would make a healthy connection look lost
   const rolling = beat >= 0;
-  if (!rolling) shownScore = [...score];
+  if (!rolling) { score.forEach((n, i) => { if (n > shownScore[i]) raise($('s' + i)); }); shownScore = [...score]; }
   put($('s0'), String(shownScore[0])); put($('s1'), String(shownScore[1]));
 
   meet();
@@ -490,7 +546,6 @@ function draw() {
   const greet = state === 'on' && !rolling && Date.now() < met && !last;
 
   /* names and connection */
-  const first = foe ? foe.first : host;
   /* My name can be changed until my first move against this opponent. The field stays while it is being
      typed in, so a phone's keyboard doesn't close and no letter is taken as a move. */
   const typing = joined && document.activeElement === $('name'), edit = !joined || typing || !(full || foe && foe.moved);
@@ -500,9 +555,13 @@ function draw() {
   const hint = edit && !foe && !$('name').value;
   $('hint').hidden = !hint; put($('tip'), HINT);
   if (hint) $('name').setAttribute('aria-describedby', 'tip'); else $('name').removeAttribute('aria-describedby');   // a hidden description would still be read
-  put($('n0'), full && !edit ? 'You' : (edit ? $('name').value : me.name) || (first ? 'Player 1' : 'Player 2'));
-  put($('n1'), full || foe && foe.name ? rival : first ? 'Player 2' : 'Player 1');
-  $('p0').hidden = full; $('p1').hidden = !state;
+  /* Without a name I am "You", said once: the heading takes over from the label when the field goes. */
+  const shown = edit ? $('name').value : full ? '' : me.name;
+  put($('n0'), shown || 'You'); put($('n1'), rival);
+  /* Until someone has joined, the other seat is empty: no name and no score there. The score keeps its room, so nothing moves. */
+  const empty = !foe && !full;
+  $('n1').hidden = empty; $('s1').style.visibility = empty ? 'hidden' : '';
+  $('p0').hidden = full || !edit && !shown; $('p1').hidden = !state;
   $('p0').className = 'pill me' + (joined && !online() ? ' wait' : '');
   $('p1').className = 'pill' + (seen ? ' ' + state : '');
   put($('p1'), { on: 'Connected', wait: 'Reconnecting', none: 'Waiting', '': '' }[state]);
@@ -518,6 +577,7 @@ function draw() {
   $('invite').hidden = seen || alone;
   $('foe').hidden = !seen && !alone;
   $('play').hidden = joined;
+  $('reacts').hidden = !seen;
   $('band').hidden = !joined;
   $('ih').hidden = !joined;
   if (dropped && !full) say('ih', '', rival, ' left'); else say('ih', !joined ? '' : full ? 'Game’s full' : 'Send this link');
@@ -595,6 +655,7 @@ $('fresh').onclick = () => { const c = code(); try { sessionStorage.setItem(MADE
 const wake = () => {
   arrived = false; label(); load();
   if (owed) toast();
+  if (unseen >= 0) { if (facing()) flash('r1', unseen, 2400); unseen = -1; }
   if (!joined || !room) return draw();   // nothing was drawn if the page loaded in the background
   /* A browser slows a hidden tab's timers to one a minute, so silence here proves nothing.
      Ask first, and replace the connection only if nothing comes back. */
