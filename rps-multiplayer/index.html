@@ -96,7 +96,7 @@ section{transition:border-color .4s,box-shadow .4s}
 @media(hover:hover){.new:hover{color:var(--text)}}
 /* Reactions share a line with the button under the moves, so they take up no height. */
 #more{position:relative;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;width:min(100%,480px)}
-#reacts{display:flex;flex:1 1 9rem;max-width:12.5rem}#reacts:not([hidden])+.new{flex:none;margin-left:auto;padding:0 .4rem;white-space:nowrap}
+#reacts{display:flex;flex:1 1 9rem;max-width:12.5rem}#reacts:not([hidden])~.new{flex:none;margin-left:auto;padding:0 .4rem;white-space:nowrap}
 #reacts button{flex:1;height:44px;font-size:min(1.45rem,32px);line-height:1;border-radius:10px;transition:background .2s,transform .12s}
 @media(hover:hover){#reacts button:hover{background:var(--purple-dim)}}
 #reacts button:active{transform:scale(.85)}
@@ -160,7 +160,7 @@ section{transition:border-color .4s,box-shadow .4s}
   <section id="you" aria-label="You">
     <div class="tag"><div class="who"><div class="mine" id="mine"><h2 id="n0" dir="auto">You</h2><input id="name" hidden placeholder="Name" aria-label="Name" dir="auto" autocomplete="nickname" spellcheck="false" enterkeyhint="go"><label id="hint" for="name" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5v13M2.5 9 8 14.5 13.5 9"/></svg><span id="tip"></span></label></div><span class="pill me" id="p0" hidden>You</span></div><div class="score" id="s0" aria-label="Your score">0</div></div>
     <div id="moves"></div>
-    <div id="more"><div id="reacts" hidden></div><button class="new" id="fresh">New game link</button><span id="r0" class="react" aria-hidden="true"></span></div>
+    <div id="more"><div id="reacts" hidden></div><button class="new" id="again" hidden>Find a match</button><button class="new" id="fresh">New game link</button><span id="r0" class="react" aria-hidden="true"></span></div>
   </section>
 </main>
 <script>
@@ -178,6 +178,7 @@ const LOOK = 1200;    // coming back to a tab: how long the connection has to pr
 const MET = 1800;    // how long the "connected" moment stays up
 const TOAST = 4000;  // how long "Ann joined" stays up
 const REACT = 3000;  // a reaction is repeated in messages this long, in case one is lost
+const IDLE = 20000;  // a stranger who hasn't chosen this long after me can be left for another match
 const HOLD = 3000;   // a reload says goodbye too, so keep the seat this long before giving it away
 
 const MOVES = ['Rock', 'Paper', 'Scissors'];
@@ -604,6 +605,7 @@ function label() {
   const t = arrived ? '● ' + rival + ' joined' : 'Rock Paper Scissors';
   if (document.title !== t) document.title = t;
 }
+let idle = 0;   // since when a stranger has kept me waiting
 let foeArt = '', back = -1;   // back = the move to return the keyboard to, once it can be used
 let tied = '', looking = 0;   // what was last shown, and until when a returning tab may keep showing it
 /* Make a score stand out for a moment when it goes up. */
@@ -668,6 +670,10 @@ function draw() {
   if (art !== foeArt) $('foe').innerHTML = foeArt = art;
   $('foe').className = rolling ? 'shake' : showLast ? (last.out === 'lose' ? 'win' : last.out === 'win' ? 'lose' : '') : theyPicked ? 'locked' : 'idle';
 
+  /* A stranger who never chooses would hold me here. After a while the button under the moves looks for someone else. */
+  if (!(stranger && seen && me.c && !theyPicked && !rolling)) idle = 0; else idle = idle || Date.now();
+  $('again').hidden = !idle || Date.now() - idle < IDLE; $('fresh').hidden = !$('again').hidden;
+
   /* your side */
   const chosen = me.c && seen ? me.move : rolling || showLast ? last.mine : -1, open = seen && !me.c && !rolling;
   btns.forEach((b, i) => {
@@ -679,7 +685,7 @@ function draw() {
 
   /* A button that goes away or can't be used drops the keyboard's place on the page. Keep it: on Copy link, or on the moves. */
   if (btns.includes(had) && had.disabled) back = btns.indexOf(had);
-  else if (had !== document.body && had.closest('#invite') && !had.offsetWidth) { if ($('copy').offsetWidth) $('copy').focus(); else back = 0; }
+  else if (had !== document.body && had.closest('#invite, #more') && !had.offsetWidth) { if ($('copy').offsetWidth) $('copy').focus(); else back = 0; }
   if (open && back >= 0) { if (document.activeElement === document.body || !document.activeElement.offsetWidth) btns[back].focus({ preventScroll: true }); back = -1; }
 
   /* middle */
@@ -737,6 +743,7 @@ if (navigator.share) {
   $('share').hidden = false;
   $('share').onclick = () => { navigator.share({ title: 'Rock Paper Scissors', url: mylink() }).catch(() => {}); connect(); };
 }
+$('again').onclick = () => run(async () => { if ($('again').hidden) return; await enter(code(), true); lobby.start(); draw(); });
 $('fresh').onclick = () => { let c = code(); try { sessionStorage.setItem(MADE, c); } catch { c = ''; } location.hash = c; };   // no storage, no note: the bare address makes its own link
 
 /* ---------- lifecycle ---------- */
