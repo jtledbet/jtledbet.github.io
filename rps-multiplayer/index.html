@@ -133,7 +133,7 @@ section{transition:border-color .4s,box-shadow .4s}
 @media(min-width:560px) and (min-aspect-ratio:1/1) and (max-height:520px){
   .nav{height:42px}#toast{top:calc(env(safe-area-inset-top) + 21px)}#app{grid-template-rows:auto minmax(min-content,1fr);align-content:stretch;gap:.5rem;padding:.25rem 1rem .2rem}
   #band{min-height:3.45rem;padding:.25rem}.big{font-size:1.5rem}#sub{margin:0;font-size:.85rem}
-  section{padding:2.5rem .75rem .5rem;gap:.3rem}.tag{top:.6rem;left:1rem;right:1rem}.score{font-size:1.5rem}
+  section{padding:2.9rem .75rem .5rem;gap:.3rem}.tag{top:.6rem;left:1rem;right:1rem}.score{font-size:1.5rem}
   #hint{display:flex;align-items:center;left:-.6rem;bottom:calc(100% + .55rem);padding:.15rem .4rem;background:var(--bg);border-radius:6px}#hint svg{order:0;width:13px;height:13px;margin:0}
   .move{padding:.5rem}#invite{gap:.4rem}#invite h1{font-size:1.2rem}#link{padding:.5rem .8rem}.cta{min-height:44px}
 }
@@ -183,31 +183,59 @@ section{transition:border-color .4s,box-shadow .4s}
 /* High contrast mode replaces the colors, so the chosen move and the dots get a shape of their own. */
 @media(forced-colors:active){.move.on{outline:3px solid Highlight;outline-offset:-3px}.pill.on::before,.pill.wait::before,#quick.on::before{forced-color-adjust:none;background:CanvasText}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+/* ---------- who is there ----------
+   The opponent's card is only about the opponent: green while a person is there, dashed while nobody is.
+   What finds a person has a strip of its own. It comes out of that card's room, so mine never moves. */
+#side{grid-area:them;display:flex;flex-direction:column;gap:.5rem;min-width:0}#side #them{flex:1}
+#find{gap:.5rem}#app #copy{flex-grow:1}#find .cta{min-height:44px;padding:0 .3rem;font-size:min(.88rem,4.2vw,20px);white-space:nowrap}
+#quick.on{border:1px solid var(--purple)}
+#quick.on::after{content:'×';content:'×' / '';margin-left:.6rem;font-size:1.25em;line-height:0;vertical-align:-.08em}
+.live #them{border-color:var(--on);box-shadow:0 0 0 1px var(--on)}
+.lost #them{border-color:var(--wait)}
+.gone #them{border:2px dashed var(--border)}
+#bot{width:min(2em,40px);height:min(2em,40px)}
+.vs #them{flex-direction:column}.vs #foe{width:min(36vw,18vh,220px);min-width:84px}.vs #invite:not([hidden])+#foe{width:min(36vw,7.5vh,220px);min-width:0}
+.mine:has(+#hint:not([hidden])){flex:none}.vs #invite{flex:none;width:100%}
+#invite .cta{width:100%}
+#top.hail.cpu{background:rgba(168,132,240,.16);animation-name:hail2}@keyframes hail2{50%{background:rgba(168,132,240,.5)}}
+#top.cpu~#toast{border-color:var(--purple-light)}
+#hint,#app:not(.quiet) #hint{visibility:visible;position:static;margin-block:-1.5rem;flex:0 1 auto;min-width:0;width:auto;display:flex;align-items:center;gap:.35rem;padding:0;background:none;font-size:min(.8rem,4vw);line-height:1.1;white-space:normal}
+#hint svg{order:0;flex:none;rotate:90deg;width:18px;height:18px;margin:0}
+@media(max-width:559px) and (max-height:620px){.vs #foe,.vs #invite:not([hidden])+#foe{width:52px;min-width:0}#side{gap:.35rem}.vs #them{padding-bottom:.25rem}}
+@media not all and (min-width:560px) and (min-aspect-ratio:1/1){.quiet #side{grid-row:1/span 2}}
+@media(min-width:560px) and (min-aspect-ratio:1/1){
+  #side{display:contents}#side #them{grid-area:them}
+  #app{grid-template:"band band" auto "you them" minmax(min-content,440px) "find find" 48px / minmax(0,1fr) minmax(0,1fr)}
+  #find{grid-area:find;justify-self:center;width:min(100%,480px)}
+}
+@media(min-width:560px) and (min-aspect-ratio:1/1) and (max-height:520px){#app{grid-template:"band band" auto "you them" minmax(min-content,1fr) / minmax(0,1fr) minmax(0,1fr)}#app.seek{grid-template-areas:"band find" "you them"}#find{align-self:center}.vs #foe{min-width:64px}}
 </style>
 </head>
 <body>
 <header id="top"><nav class="nav"><a href="/games/">Games</a></nav></header>
 <p id="toast" class="line" role="status"><span></span><bdi></bdi><span></span></p>
 <main id="app" class="new-page">
+  <div id="side">
+  <div id="find" class="row" hidden><button class="cta alt" id="quick">Find a match</button><button class="cta alt" id="copy">Copy link</button><button class="cta alt" id="share" hidden>Share</button></div>
   <section id="them" aria-label="Opponent">
     <div class="tag"><div class="who"><svg id="bot" hidden viewBox="0 0 24 24" aria-hidden="true"><path stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 6V3M2.5 12.5v3M21.5 12.5v3"/><circle cx="12" cy="2.6" r="1.6" fill="currentColor"/><path fill="currentColor" fill-rule="evenodd" d="M8 6h8a4 4 0 0 1 4 4v7a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4v-7a4 4 0 0 1 4-4zM9 10.2a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6zM15 10.2a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6zM9 16a1 1 0 0 0 0 2h6a1 1 0 0 0 0-2z"/></svg><h2 id="n1" dir="auto">Opponent</h2><span class="pill" id="p1" role="status" hidden></span></div><div class="score" id="s1" aria-label="Opponent’s score">0</div></div>
     <div id="invite">
       <h1 id="ih" class="line" hidden><span></span><bdi></bdi><span></span></h1>
       <input id="link" hidden readonly aria-label="Game link">
-      <div class="row" hidden><button class="cta" id="copy">Copy link</button><button class="cta alt" id="share" hidden>Share</button></div>
-      <div class="row"><button class="cta" id="play" hidden>Play</button><button class="cta alt" id="quick" hidden>Find a match</button></div>
+      <button class="cta" id="play" hidden>Play</button>
     </div>
     <div id="foe" class="idle" hidden></div>
     <p id="r1" class="react" role="status"></p>
   </section>
+  </div>
   <div id="band" hidden role="status" aria-live="polite"><div class="big" id="msg"></div><p id="sub" class="line" hidden><span></span><bdi></bdi><span></span></p></div>
   <section id="you" aria-label="You">
-    <div class="tag"><div class="who"><div class="mine" id="mine"><h2 id="n0" dir="auto">You</h2><input id="name" hidden placeholder="Name" aria-label="Name" dir="auto" autocomplete="nickname" spellcheck="false" enterkeyhint="go"><label id="hint" for="name" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5v13M2.5 9 8 14.5 13.5 9"/></svg><span id="tip"></span></label></div><span class="pill me" id="p0" hidden>You</span></div><div class="score" id="s0" aria-label="Your score">0</div></div>
+    <div class="tag"><div class="who"><div class="mine" id="mine"><h2 id="n0" dir="auto">You</h2><input id="name" hidden placeholder="Name" aria-label="Name" dir="auto" autocomplete="nickname" spellcheck="false" enterkeyhint="go"></div><label id="hint" for="name" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5v13M2.5 9 8 14.5 13.5 9"/></svg><span id="tip"></span></label><span class="pill me" id="p0" hidden>You</span></div><div class="score" id="s0" aria-label="Your score">0</div></div>
     <div id="moves"></div>
     <div id="more"><div id="reacts" hidden></div><button class="new" id="again" hidden>Find a match</button><button class="new" id="fresh">New game link</button><span id="r0" class="react" aria-hidden="true"></span></div>
   </section>
 </main>
-<footer id="version">v0.8.2</footer>
+<footer id="version">v0.9.0</footer>
 <script>
 {
 'use strict';
@@ -535,7 +563,7 @@ async function seat() {
 let facingId = foe && foe.met ? foe.id : null, unseated = false, owed = false;
 function meet() {
   const t = tie();
-  if (cpu.on && t !== 'none') { rise(); label(); }
+  if (cpu.on && joined && t !== 'none') { rise(); label(); }
   if (t === '') unseated = joined;
   if (t === '' || t === 'none') { facingId = null; owed = false; if (foe) foe.met = false; }
   if (t !== 'on' || facingId === foe.id) return;
@@ -551,9 +579,9 @@ let fading = 0;
 const NOBODY = 'Opponent';   // what someone without a name is called
 /* Who has joined. Someone without a name is new, unless they were here before. */
 const comer = () => foe && foe.name || (foe && foe.known ? NOBODY : 'New player');
-function toast() {
+function toast(who = comer()) {
   owed = false; clearTimeout(fading);
-  say('toast', '', comer(), ' joined'); $('toast').className = 'line on'; $('top').className = ''; void $('top').offsetWidth; $('top').className = 'hail';
+  say('toast', '', who, ' joined'); $('toast').className = 'line on'; $('top').className = ''; void $('top').offsetWidth; $('top').className = who === 'CPU' && cpu.on ? 'hail cpu' : 'hail';
   fading = setTimeout(() => { $('toast').className = 'line'; $('top').className = ''; fading = setTimeout(() => say('toast', ''), 300); }, TOAST);
 }
 
@@ -646,7 +674,7 @@ async function step() {
 /* Moves need someone to play against. While either connection is only lost for a moment, they stay open. */
 const facing = () => { const t = tie(); return t === 'on' || t === 'wait'; };
 
-const pick = m => { $('name').blur(); return run(async () => {
+const pick = m => { if (cpu.on) connect(); $('name').blur(); return run(async () => {
   if (beat >= 0 || Date.now() - cpu.left < REST) return;
   if (cpu.on && !facing()) return duel(m);
   if (!facing() || me.c) return;
@@ -699,13 +727,13 @@ const answer = i => { if (!i || dice(4)) feel(ANSWERS[i], 600); };
 /* Is the computer in the other seat? Once in, it stays until someone comes, also while my connection is down. */
 function sit(state) {
   const now = Date.now();
-  if (!CPU || !joined || full || state !== 'none') { cpu.since = 0; if (cpu.on) rise(); return; }
+  if (!CPU || full || (joined ? state !== 'none' : !host)) { cpu.since = 0; if (cpu.on) rise(); return; }
   if (cpu.on) return;
   cpu.since = cpu.since || now;
   const wait = foe ? LEFT : host ? 0 : ALONE, gone = now - cpu.since;
   if (gone < wait) { setTimeout(draw, wait - gone + 20); return; }
-  if (!online()) return;
-  cpu.on = true; cpu.last = null; playing++; beat = -1; shownScore = [...cpu.score];
+  if (joined && !online()) return;
+  cpu.on = true; if (foe || !host) toast('CPU'); cpu.last = null; playing++; beat = -1; shownScore = [...cpu.score];
 }
 /* Someone is here. A press meant for the computer mustn't count against them, so the moves rest for a moment. */
 function rise() { clearTimeout(cpu.mood); unflash('r1'); cpu.on = false; cpu.left = Date.now(); mark('hit', ''); playing++; beat = -1; shownScore = [...score]; setTimeout(draw, REST + 20); }
@@ -794,16 +822,16 @@ function draw() {
   if (joined && !typing && $('name').value !== (me.name || '')) $('name').value = me.name || '';
   $('name').hidden = !edit; $('mine').className = edit ? 'mine edit' : 'mine';
   /* An arrow to the field while it is empty, until someone joins. */
-  const hint = edit && !foe && !$('name').value;
+  const hint = edit && !foe && !$('name').value && !cpu.log.length;
   $('hint').hidden = !hint; put($('tip'), HINT);
   if (hint) $('name').setAttribute('aria-describedby', 'tip'); else $('name').removeAttribute('aria-describedby');   // a hidden description would still be read
   /* Without a name I am "You", said once: the heading takes over from the label when the field goes. */
   const shown = edit ? $('name').value : full ? '' : me.name;
   put($('n0'), shown || 'You'); put($('n1'), rival);
   /* Until someone has joined, the other seat is empty: no name and no score there. The score keeps its room, so nothing moves. */
-  const empty = !foe && !full && !vs;
+  const dropped = joined && state === 'none' && foe && !vs, empty = !foe && !full && !vs || dropped;
   $('n1').hidden = empty; $('bot').toggleAttribute('hidden', !vs); $('s1').style.visibility = empty ? 'hidden' : '';
-  $('p0').hidden = full || !edit && !shown; $('p1').hidden = !state || vs;
+  $('p0').hidden = full || hint || !edit && !shown; $('p1').hidden = !state || vs || dropped;
   $('p0').className = 'pill me' + (joined && !online() ? ' wait' : '');
   $('p1').className = 'pill' + (seen ? ' ' + state : '');
   put($('p1'), { on: 'Connected', wait: 'Reconnecting', none: 'Waiting', '': '' }[state]);
@@ -816,25 +844,26 @@ function draw() {
   const showLast = last && !chose && (seen || vs) && (rolling || !theyPicked || Date.now() - last.at < RESULT);
 
   /* their side */
-  const dropped = joined && state === 'none' && foe, alone = joined && !host && !foe && !full;   // alone: opened a link, nobody there: already looks like the match
-  $('invite').hidden = seen || alone || vs && !(host || dropped);
+  const alone = joined && !host && !foe && !full;   // alone: opened a link, nobody there: already looks like the match
+  const own = host || foe;   // I can bring someone here: my link, or the one who sent it has left
+  $('invite').hidden = seen || alone || vs && !byHand;
   $('foe').hidden = !seen && !alone && !vs;
-  $('play').hidden = joined; $('quick').hidden = full || seen || !(host || dropped); $('quick').parentNode.hidden = joined && $('quick').hidden;
+  $('play').hidden = joined || vs;
+  $('find').hidden = seen || full || !own;
   put($('quick'), lobby.on ? 'Finding a match' : 'Find a match'); $('quick').className = lobby.on ? 'cta alt on' : 'cta alt';
   $('reacts').hidden = !seen && !vs;
-  $('band').hidden = !joined;
-  $('ih').hidden = !joined || vs || lobby.on && !dropped;
-  if (dropped && !full) say('ih', '', rival, ' left'); else say('ih', !joined || lobby.on && !full ? '' : full ? 'Game’s full' : 'Send this link');
+  $('band').hidden = !joined && !vs;
+  $('ih').hidden = !dropped && !full;
+  if (dropped) say('ih', '', rival, ' left'); else say('ih', full ? 'Game’s full' : '');
   /* While looking for a match, the link is out of the way. One already sent still works. */
-  $('copy').parentNode.hidden = full || lobby.on || !(host || dropped); $('link').hidden = $('copy').parentNode.hidden || vs && !byHand;
-  $('copy').className = joined ? 'cta' : 'cta alt';
+  $('copy').hidden = lobby.on; $('share').hidden = lobby.on || !navigator.share; $('link').hidden = !byHand || lobby.on;
   const art = rolling || !showLast ? HIDDEN : ART[last.theirs];
   if (art !== foeArt) $('foe').innerHTML = foeArt = art;
   $('foe').className = rolling ? 'shake' : showLast ? (last.out === 'lose' ? 'win' : last.out === 'win' ? 'lose' : '') : theyPicked ? 'locked' : 'idle';
 
   /* A stranger who never chooses would hold me here. After a while the button under the moves looks for someone else. */
   if (!(stranger && seen && me.c && !theyPicked && !rolling)) idle = 0; else idle = idle || Date.now();
-  $('again').hidden = !idle || Date.now() - idle < IDLE; $('fresh').hidden = !$('again').hidden || lobby.on;
+  $('again').hidden = !idle || Date.now() - idle < IDLE; $('fresh').hidden = !$('again').hidden || lobby.on || !(seen || joined && !own);
 
   /* your side */
   const chosen = chose && seen ? me.move : rolling || showLast ? last.mine : -1, open = (seen || vs) && !chose && !rolling && Date.now() - cpu.left >= REST;
@@ -847,7 +876,7 @@ function draw() {
 
   /* A button that goes away or can't be used drops the keyboard's place on the page. Keep it: on Copy link, on the search, or on the moves. */
   if (btns.includes(had) && had.disabled) back = btns.indexOf(had);
-  else if (had !== document.body && had.closest('#invite, #more') && !had.offsetWidth) { const next = ['copy', 'quick'].map($).find(e => e.offsetWidth); if (next) next.focus(); else back = 0; }
+  else if (had !== document.body && had.closest('#invite, #more, #find') && !had.offsetWidth) { const next = ['copy', 'quick'].map($).find(e => e.offsetWidth); if (next) next.focus(); else back = 0; }
   if (open && back >= 0) { if (document.activeElement === document.body || !document.activeElement.offsetWidth) btns[back].focus({ preventScroll: true }); back = -1; }
 
   /* middle */
@@ -864,7 +893,7 @@ function draw() {
       VERB[last.out === 'win' ? last.mine : last.theirs] + '.';
     ready = theyPicked;
   } else { a = 'Choose a move'; ready = theyPicked; }
-  $('app').className = [greet && 'met', joined && 'in', !(joined && a) && 'quiet', vs && 'vs'].filter(Boolean).join(' ');
+  $('app').className = [greet && 'met', joined && 'in', !((joined || vs) && a) && 'quiet', vs && 'vs', state === 'on' && 'live', state === 'wait' && 'lost', dropped && 'gone', !$('find').hidden && 'seek'].filter(Boolean).join(' ');
   mark('beat', rolling && String(beat)); mark('run', (seen || vs) && last && Math.abs(last.run || 0) > 2 && !rolling && (last.run > 0 ? 'mine' : 'theirs'));
   if (struck) hit(struck); else if (rolling || !seen && !vs) mark('hit', '');
   put($('msg'), a); $('msg').hidden = !a; $('sub').hidden = !b && !ready;
@@ -905,7 +934,6 @@ $('copy').onclick = async () => {
   put($('copy'), ok ? 'Copied' : 'Copy it by hand'); setTimeout(() => put($('copy'), 'Copy link'), 1600);
 };
 if (navigator.share) {
-  $('share').hidden = false;
   $('share').onclick = () => { navigator.share({ title: 'Rock Paper Scissors', url: mylink() }).catch(() => {}); connect(); };
 }
 $('again').onclick = () => run(async () => { if ($('again').hidden) return; await enter(code(), true); lobby.start(); draw(); });
